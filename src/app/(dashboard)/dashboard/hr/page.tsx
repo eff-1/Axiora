@@ -1,0 +1,302 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import { UsersIcon, PlusIcon, ZapIcon, TargetIcon, SparklesIcon, XIcon, CheckCircleIcon } from "@/components/ui/icons";
+import { TableRowSkeleton } from "@/components/ui/skeleton-loader";
+import { AxioraSelect } from "@/components/ui/AxioraSelect";
+
+interface Employee {
+  id: string;
+  name: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  role: string;
+  department: string;
+  status: string;
+  createdAt: string;
+}
+
+export default function HRPage() {
+  const [employees, setEmployees] = useState<Employee[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [email, setEmail] = useState("");
+  const [role, setRole] = useState("MEMBER");
+  const [creating, setCreating] = useState(false);
+  const [log, setLog] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetchEmployees();
+  }, []);
+
+  async function fetchEmployees() {
+    try {
+      const res = await fetch("/api/hr/employees");
+      const data = await res.json();
+      if (data.success && data.employees) {
+        setEmployees(data.employees);
+      }
+    } catch {
+      // Fallback
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleCreateEmployee(e: React.FormEvent) {
+    e.preventDefault();
+    if (!firstName.trim() || !lastName.trim() || !email.trim() || creating) return;
+
+    setCreating(true);
+    try {
+      const res = await fetch("/api/hr/employees", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ firstName, lastName, email, role }),
+      });
+
+      const data = await res.json();
+      if (data.success && data.employee) {
+        setEmployees((prev) => [data.employee, ...prev]);
+        setLog(`✨ Onboarded ${data.employee.name} as ${data.employee.role}. Event \`user.registered\` emitted.`);
+        setShowAddModal(false);
+        setFirstName("");
+        setLastName("");
+        setEmail("");
+      } else {
+        setLog(`❌ ${data.error || "Failed to add employee"}`);
+      }
+    } catch {
+      setLog("❌ Connection error onboarding employee.");
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  return (
+    <div>
+      <div className="dashboard-header">
+        <h1 className="dashboard-greeting">
+          <span>HR & Staff Directory</span>
+        </h1>
+        <p className="dashboard-subtitle">
+          Phase 3 Enterprise — Manage organization staff, roles, department structure, and HR AI support.
+        </p>
+      </div>
+
+      {log && (
+        <div
+          style={{
+            padding: "var(--space-3) var(--space-4)",
+            borderRadius: "var(--radius-md)",
+            background: "rgba(0, 191, 166, 0.15)",
+            border: "1px solid rgba(0, 191, 166, 0.3)",
+            color: "var(--color-brand-primary)",
+            fontSize: "var(--text-xs)",
+            fontFamily: "var(--font-mono)",
+            marginBottom: "var(--space-5)",
+          }}
+        >
+          {log}
+        </div>
+      )}
+
+      {/* KPI GRID */}
+      <div className="kpi-grid">
+        <div className="kpi-card">
+          <div className="kpi-card-header">
+            <span className="kpi-card-label">Total Active Staff</span>
+            <div className="kpi-card-icon"><UsersIcon size={18} /></div>
+          </div>
+          <div className="kpi-card-value">{employees.length}</div>
+          <span className="kpi-card-change positive">100% active users</span>
+        </div>
+
+        <div className="kpi-card">
+          <div className="kpi-card-header">
+            <span className="kpi-card-label">Departments</span>
+            <div className="kpi-card-icon"><TargetIcon size={18} /></div>
+          </div>
+          <div className="kpi-card-value">3</div>
+          <span className="kpi-card-change positive">Exec, Ops & Dev</span>
+        </div>
+
+        <div className="kpi-card">
+          <div className="kpi-card-header">
+            <span className="kpi-card-label">Leave Rate</span>
+            <div className="kpi-card-icon"><ZapIcon size={18} /></div>
+          </div>
+          <div className="kpi-card-value">0.0%</div>
+          <span className="kpi-card-change positive">Full attendance</span>
+        </div>
+
+        <div className="kpi-card">
+          <div className="kpi-card-header">
+            <span className="kpi-card-label">HR AI Status</span>
+            <div className="kpi-card-icon"><SparklesIcon size={18} /></div>
+          </div>
+          <div className="kpi-card-value" style={{ color: "var(--color-brand-primary)" }}>Active</div>
+          <span className="kpi-card-change positive">Directory synced</span>
+        </div>
+      </div>
+
+      {/* EMPLOYEE DIRECTORY TABLE */}
+      <div className="dash-card">
+        <div className="dash-card-header" style={{ justifyContent: "space-between" }}>
+          <h2 className="dash-card-title">Staff Directory</h2>
+          <button
+            className="btn btn-primary"
+            onClick={() => setShowAddModal(true)}
+            style={{ fontSize: "var(--text-xs)" }}
+          >
+            <PlusIcon size={14} /> Onboard Staff
+          </button>
+        </div>
+
+        <div className="dash-card-body" style={{ padding: 0 }}>
+          {loading ? (
+            <div style={{ padding: "var(--space-4)" }}>
+              <TableRowSkeleton />
+              <TableRowSkeleton />
+              <TableRowSkeleton />
+            </div>
+          ) : (
+            <div style={{ overflowX: "auto" }}>
+              <table className="axiora-table mobile-card-table" style={{ width: "100%", borderCollapse: "collapse" }}>
+                <thead>
+                  <tr style={{ borderBottom: "1px solid var(--color-border-subtle)", textAlign: "left", fontSize: "var(--text-xs)", color: "var(--color-text-tertiary)" }}>
+                    <th style={{ padding: "1rem" }}>NAME & EMAIL</th>
+                    <th style={{ padding: "1rem" }}>ROLE</th>
+                    <th style={{ padding: "1rem" }}>DEPARTMENT</th>
+                    <th style={{ padding: "1rem" }}>STATUS</th>
+                    <th style={{ padding: "1rem" }}>JOINED</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {employees.map((emp) => (
+                    <tr key={emp.id} style={{ borderBottom: "1px solid var(--color-border-subtle)" }}>
+                      <td data-label="Staff" style={{ padding: "1rem" }}>
+                        <div style={{ fontWeight: 600, fontSize: "var(--text-sm)" }}>{emp.name}</div>
+                        <div style={{ fontSize: "var(--text-xs)", color: "var(--color-text-tertiary)" }}>{emp.email}</div>
+                      </td>
+                      <td data-label="Role" style={{ padding: "1rem" }}>
+                        <span
+                          style={{
+                            fontSize: "11px",
+                            fontWeight: 700,
+                            padding: "2px 8px",
+                            borderRadius: "12px",
+                            background: emp.role === "OWNER" || emp.role === "ADMIN" ? "rgba(0, 191, 166, 0.15)" : "var(--color-bg-tertiary)",
+                            color: emp.role === "OWNER" || emp.role === "ADMIN" ? "var(--color-brand-primary)" : "var(--color-text-secondary)",
+                          }}
+                        >
+                          {emp.role}
+                        </span>
+                      </td>
+                      <td data-label="Dept" style={{ padding: "1rem", fontSize: "var(--text-xs)", color: "var(--color-text-secondary)" }}>
+                        {emp.department}
+                      </td>
+                      <td data-label="Status" style={{ padding: "1rem" }}>
+                        <span style={{ fontSize: "11px", fontWeight: 600, color: "var(--color-success-text)" }}>
+                          ● Active
+                        </span>
+                      </td>
+                      <td data-label="Joined" style={{ padding: "1rem", fontSize: "var(--text-xs)", color: "var(--color-text-tertiary)", fontFamily: "var(--font-mono)" }}>
+                        {new Date(emp.createdAt).toLocaleDateString()}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* ONBOARD EMPLOYEE MODAL */}
+      {showAddModal && (
+        <div className="axiora-modal-overlay">
+          <div className="axiora-modal-box">
+            <div className="axiora-modal-header">
+              <h3>Onboard New Employee</h3>
+              <button onClick={() => setShowAddModal(false)}>
+                <XIcon size={16} />
+              </button>
+            </div>
+            <form onSubmit={handleCreateEmployee} className="axiora-modal-body">
+              <div className="form-group">
+                <label>First Name</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Sarah"
+                  value={firstName}
+                  onChange={(e) => setFirstName(e.target.value)}
+                  className="input-field"
+                />
+              </div>
+
+              <div className="form-group" style={{ marginTop: "1rem" }}>
+                <label>Last Name</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Jenkins"
+                  value={lastName}
+                  onChange={(e) => setLastName(e.target.value)}
+                  className="input-field"
+                />
+              </div>
+
+              <div className="form-group" style={{ marginTop: "1rem" }}>
+                <label>Work Email</label>
+                <input
+                  type="email"
+                  required
+                  placeholder="sjenkins@haftech.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="input-field"
+                />
+              </div>
+
+              <div className="form-group" style={{ marginTop: "1rem" }}>
+                <label style={{ display: "block", marginBottom: 4 }}>Organization Role</label>
+                <AxioraSelect
+                  options={[
+                    { value: "MEMBER", label: "MEMBER", sublabel: "Standard Staff Member" },
+                    { value: "ADMIN", label: "ADMIN", sublabel: "Department Manager / Lead" },
+                    { value: "VIEWER", label: "VIEWER", sublabel: "Read Only Access" },
+                  ]}
+                  value={role}
+                  onChange={(val) => setRole(val)}
+                  placeholder="Select Role..."
+                />
+              </div>
+
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.5rem", marginTop: "1.5rem" }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setShowAddModal(false)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={creating || !firstName.trim() || !lastName.trim() || !email.trim()}
+                  className="btn btn-primary"
+                >
+                  {creating ? "Onboarding..." : "Confirm Onboarding"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
