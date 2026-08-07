@@ -1,4 +1,6 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Axiora — AI Business Operating System
+
+> The world's most intelligent Business Operating System built by HafTech. Unifying operations, automating workflows, and empowering teams with AI intelligence.
 
 ## Getting Started
 
