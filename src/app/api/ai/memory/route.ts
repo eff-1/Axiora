@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { auth } from "@/lib/auth";
-import { getAIMemories, saveAIMemory, deleteAIMemory } from "@/lib/ai/memory";
-import type { MemoryScope } from "@prisma/client";
+import { getAIMemories, saveAIMemory, deleteAIMemory, type MemoryScope } from "@/lib/ai/memory";
 
 export async function GET(req: Request) {
   try {

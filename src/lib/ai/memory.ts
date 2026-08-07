@@ -1,5 +1,6 @@
 import prisma from "@/lib/prisma";
-import type { MemoryScope } from "@prisma/client";
+
+export type MemoryScope = "SESSION" | "TENANT" | "OPERATIONAL";
 
 export interface AIMemoryItem {
   id: string;
