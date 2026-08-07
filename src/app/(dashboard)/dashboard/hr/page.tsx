@@ -1,50 +1,24 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { UsersIcon, PlusIcon, ZapIcon, TargetIcon, SparklesIcon, XIcon, CheckCircleIcon } from "@/components/ui/icons";
+import { useState } from "react";
+import { UsersIcon, PlusIcon, ZapIcon, TargetIcon, SparklesIcon, XIcon } from "@/components/ui/icons";
 import { TableRowSkeleton } from "@/components/ui/skeleton-loader";
 import { AxioraSelect } from "@/components/ui/AxioraSelect";
-
-interface Employee {
-  id: string;
-  name: string;
-  firstName: string;
-  lastName: string;
-  email: string;
-  role: string;
-  department: string;
-  status: string;
-  createdAt: string;
-}
+import { useEmployees } from "@/hooks/queries";
+import { useQueryClient } from "@tanstack/react-query";
 
 export default function HRPage() {
-  const [employees, setEmployees] = useState<Employee[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data: employees = [], isLoading, isError } = useEmployees();
+  const queryClient = useQueryClient();
+
   const [showAddModal, setShowAddModal] = useState(false);
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState("MEMBER");
+  const [department, setDepartment] = useState("Engineering");
+  const [jobTitle, setJobTitle] = useState("Software Engineer");
   const [creating, setCreating] = useState(false);
   const [log, setLog] = useState<string | null>(null);
-
-  useEffect(() => {
-    fetchEmployees();
-  }, []);
-
-  async function fetchEmployees() {
-    try {
-      const res = await fetch("/api/hr/employees");
-      const data = await res.json();
-      if (data.success && data.employees) {
-        setEmployees(data.employees);
-      }
-    } catch {
-      // Fallback
-    } finally {
-      setLoading(false);
-    }
-  }
 
   async function handleCreateEmployee(e: React.FormEvent) {
     e.preventDefault();
@@ -55,13 +29,13 @@ export default function HRPage() {
       const res = await fetch("/api/hr/employees", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ firstName, lastName, email, role }),
+        body: JSON.stringify({ firstName, lastName, email, department, jobTitle }),
       });
 
       const data = await res.json();
       if (data.success && data.employee) {
-        setEmployees((prev) => [data.employee, ...prev]);
-        setLog(`✨ Onboarded ${data.employee.name} as ${data.employee.role}. Event \`user.registered\` emitted.`);
+        queryClient.invalidateQueries({ queryKey: ["employees"] });
+        setLog(`✨ Onboarded ${data.employee.firstName} ${data.employee.lastName} (${data.employee.jobTitle}). Saved to DB.`);
         setShowAddModal(false);
         setFirstName("");
         setLastName("");
@@ -83,7 +57,7 @@ export default function HRPage() {
           <span>HR & Staff Directory</span>
         </h1>
         <p className="dashboard-subtitle">
-          Phase 3 Enterprise — Manage organization staff, roles, department structure, and HR AI support.
+          Phase 3 Enterprise — Manage organization staff, departments, job titles, and HR AI support.
         </p>
       </div>
 
@@ -112,7 +86,7 @@ export default function HRPage() {
             <div className="kpi-card-icon"><UsersIcon size={18} /></div>
           </div>
           <div className="kpi-card-value">{employees.length}</div>
-          <span className="kpi-card-change positive">100% active users</span>
+          <span className="kpi-card-change positive">100% active staff in DB</span>
         </div>
 
         <div className="kpi-card">
@@ -120,8 +94,10 @@ export default function HRPage() {
             <span className="kpi-card-label">Departments</span>
             <div className="kpi-card-icon"><TargetIcon size={18} /></div>
           </div>
-          <div className="kpi-card-value">3</div>
-          <span className="kpi-card-change positive">Exec, Ops & Dev</span>
+          <div className="kpi-card-value">
+            {new Set(employees.map((e: any) => e.department)).size || 1}
+          </div>
+          <span className="kpi-card-change positive">Active departments</span>
         </div>
 
         <div className="kpi-card">
@@ -157,11 +133,19 @@ export default function HRPage() {
         </div>
 
         <div className="dash-card-body" style={{ padding: 0 }}>
-          {loading ? (
+          {isLoading ? (
             <div style={{ padding: "var(--space-4)" }}>
               <TableRowSkeleton />
               <TableRowSkeleton />
               <TableRowSkeleton />
+            </div>
+          ) : isError ? (
+            <div style={{ padding: "var(--space-6)", textAlign: "center", color: "var(--color-danger-text)" }}>
+              ⚠️ Failed to load employees from database.
+            </div>
+          ) : employees.length === 0 ? (
+            <div style={{ padding: "var(--space-6)", textAlign: "center", color: "var(--color-text-tertiary)" }}>
+              No employee records found in DB. Click &quot;Onboard Staff&quot; to add your first staff member.
             </div>
           ) : (
             <div style={{ overflowX: "auto" }}>
@@ -169,39 +153,30 @@ export default function HRPage() {
                 <thead>
                   <tr style={{ borderBottom: "1px solid var(--color-border-subtle)", textAlign: "left", fontSize: "var(--text-xs)", color: "var(--color-text-tertiary)" }}>
                     <th style={{ padding: "1rem" }}>NAME & EMAIL</th>
-                    <th style={{ padding: "1rem" }}>ROLE</th>
+                    <th style={{ padding: "1rem" }}>JOB TITLE</th>
                     <th style={{ padding: "1rem" }}>DEPARTMENT</th>
                     <th style={{ padding: "1rem" }}>STATUS</th>
                     <th style={{ padding: "1rem" }}>JOINED</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {employees.map((emp) => (
+                  {employees.map((emp: any) => (
                     <tr key={emp.id} style={{ borderBottom: "1px solid var(--color-border-subtle)" }}>
                       <td data-label="Staff" style={{ padding: "1rem" }}>
-                        <div style={{ fontWeight: 600, fontSize: "var(--text-sm)" }}>{emp.name}</div>
+                        <div style={{ fontWeight: 600, fontSize: "var(--text-sm)" }}>
+                          {emp.firstName ? `${emp.firstName} ${emp.lastName}` : emp.name}
+                        </div>
                         <div style={{ fontSize: "var(--text-xs)", color: "var(--color-text-tertiary)" }}>{emp.email}</div>
                       </td>
-                      <td data-label="Role" style={{ padding: "1rem" }}>
-                        <span
-                          style={{
-                            fontSize: "11px",
-                            fontWeight: 700,
-                            padding: "2px 8px",
-                            borderRadius: "12px",
-                            background: emp.role === "OWNER" || emp.role === "ADMIN" ? "rgba(0, 191, 166, 0.15)" : "var(--color-bg-tertiary)",
-                            color: emp.role === "OWNER" || emp.role === "ADMIN" ? "var(--color-brand-primary)" : "var(--color-text-secondary)",
-                          }}
-                        >
-                          {emp.role}
-                        </span>
+                      <td data-label="Job Title" style={{ padding: "1rem", fontSize: "var(--text-xs)", fontWeight: 600 }}>
+                        {emp.jobTitle || emp.role || "Employee"}
                       </td>
                       <td data-label="Dept" style={{ padding: "1rem", fontSize: "var(--text-xs)", color: "var(--color-text-secondary)" }}>
-                        {emp.department}
+                        {emp.department || "General"}
                       </td>
                       <td data-label="Status" style={{ padding: "1rem" }}>
                         <span style={{ fontSize: "11px", fontWeight: 600, color: "var(--color-success-text)" }}>
-                          ● Active
+                          ● {emp.status || "Active"}
                         </span>
                       </td>
                       <td data-label="Joined" style={{ padding: "1rem", fontSize: "var(--text-xs)", color: "var(--color-text-tertiary)", fontFamily: "var(--font-mono)" }}>
@@ -227,32 +202,34 @@ export default function HRPage() {
               </button>
             </div>
             <form onSubmit={handleCreateEmployee} className="axiora-modal-body">
-              <div className="form-group">
-                <label>First Name</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Sarah"
-                  value={firstName}
-                  onChange={(e) => setFirstName(e.target.value)}
-                  className="input-field"
-                />
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
+                <div className="form-group">
+                  <label>First Name *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Sarah"
+                    value={firstName}
+                    onChange={(e) => setFirstName(e.target.value)}
+                    className="input-field"
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label>Last Name *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Jenkins"
+                    value={lastName}
+                    onChange={(e) => setLastName(e.target.value)}
+                    className="input-field"
+                  />
+                </div>
               </div>
 
               <div className="form-group" style={{ marginTop: "1rem" }}>
-                <label>Last Name</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Jenkins"
-                  value={lastName}
-                  onChange={(e) => setLastName(e.target.value)}
-                  className="input-field"
-                />
-              </div>
-
-              <div className="form-group" style={{ marginTop: "1rem" }}>
-                <label>Work Email</label>
+                <label>Work Email *</label>
                 <input
                   type="email"
                   required
@@ -263,18 +240,33 @@ export default function HRPage() {
                 />
               </div>
 
-              <div className="form-group" style={{ marginTop: "1rem" }}>
-                <label style={{ display: "block", marginBottom: 4 }}>Organization Role</label>
-                <AxioraSelect
-                  options={[
-                    { value: "MEMBER", label: "MEMBER", sublabel: "Standard Staff Member" },
-                    { value: "ADMIN", label: "ADMIN", sublabel: "Department Manager / Lead" },
-                    { value: "VIEWER", label: "VIEWER", sublabel: "Read Only Access" },
-                  ]}
-                  value={role}
-                  onChange={(val) => setRole(val)}
-                  placeholder="Select Role..."
-                />
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem", marginTop: "1rem" }}>
+                <div className="form-group">
+                  <label style={{ display: "block", marginBottom: 4 }}>Department</label>
+                  <AxioraSelect
+                    options={[
+                      { value: "Engineering", label: "Engineering" },
+                      { value: "Operations", label: "Operations" },
+                      { value: "Sales & Marketing", label: "Sales & Marketing" },
+                      { value: "Finance & Legal", label: "Finance & Legal" },
+                      { value: "Executive", label: "Executive" },
+                    ]}
+                    value={department}
+                    onChange={(val) => setDepartment(val)}
+                    placeholder="Department..."
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label>Job Title</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Product Lead"
+                    value={jobTitle}
+                    onChange={(e) => setJobTitle(e.target.value)}
+                    className="input-field"
+                  />
+                </div>
               </div>
 
               <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.5rem", marginTop: "1.5rem" }}>
@@ -290,7 +282,7 @@ export default function HRPage() {
                   disabled={creating || !firstName.trim() || !lastName.trim() || !email.trim()}
                   className="btn btn-primary"
                 >
-                  {creating ? "Onboarding..." : "Confirm Onboarding"}
+                  {creating ? "Saving to DB..." : "Confirm Onboarding"}
                 </button>
               </div>
             </form>

@@ -1,30 +1,19 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { FolderKanbanIcon, PlusIcon, AlertTriangleIcon, DollarSignIcon, ZapIcon, XIcon, SearchIcon } from "@/components/ui/icons";
 import { TableRowSkeleton } from "@/components/ui/skeleton-loader";
 import { AxioraSelect } from "@/components/ui/AxioraSelect";
-
-interface InventoryItem {
-  id: string;
-  name: string;
-  sku: string;
-  category: string;
-  stock: number;
-  reorderLevel: number;
-  unitPrice: number;
-  supplier: string;
-  status: string;
-  createdAt: string;
-}
+import { useInventory, useCreateInventoryItem } from "@/hooks/queries";
 
 export default function InventoryPage() {
-  const [items, setItems] = useState<InventoryItem[]>([]);
-  const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [showAddModal, setShowAddModal] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
   const [log, setLog] = useState<string | null>(null);
+
+  // TanStack Query Hooks (Blueprint Ch. 13.6)
+  const { data: items = [], isLoading, isError } = useInventory(searchQuery);
+  const createMutation = useCreateInventoryItem();
 
   // Form State
   const [name, setName] = useState("");
@@ -35,78 +24,43 @@ export default function InventoryPage() {
   const [unitPrice, setUnitPrice] = useState("");
   const [supplier, setSupplier] = useState("HafTech Logistics Ltd");
 
-  useEffect(() => {
-    fetchInventoryItems();
-  }, []);
-
-  async function fetchInventoryItems() {
-    try {
-      const res = await fetch("/api/inventory/items");
-      const data = await res.json();
-      if (data.success && Array.isArray(data.items)) {
-        setItems(data.items);
-      }
-    } catch {
-      // Fallback
-    } finally {
-      setLoading(false);
-    }
-  }
-
   async function handleCreateItem(e: React.FormEvent) {
     e.preventDefault();
-    if (!name.trim() || !sku.trim() || !stock || submitting) return;
+    if (!name.trim() || !sku.trim() || !stock || createMutation.isPending) return;
 
-    setSubmitting(true);
-    try {
-      const res = await fetch("/api/inventory/items", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name,
-          sku,
-          category,
-          stock,
-          reorderLevel,
-          unitPrice,
-          supplier,
-        }),
-      });
-
-      const data = await res.json();
-      if (data.success && data.item) {
-        setItems((prev) => [data.item, ...prev]);
-        const isLow = Number(stock) <= Number(reorderLevel);
-        setLog(
-          `✨ Added ${data.item.name} (${data.item.sku}). ${
-            isLow ? "⚠️ Stock at reorder level — event `inventory.low_stock` emitted!" : "Stock healthy."
-          }`
-        );
-        setShowAddModal(false);
-        setName("");
-        setSku("");
-        setStock("");
-        setUnitPrice("");
-      } else {
-        setLog(`❌ ${data.error || "Failed to add inventory item"}`);
+    createMutation.mutate(
+      {
+        name,
+        sku,
+        category,
+        stock: Number(stock),
+        reorderLevel: Number(reorderLevel || 10),
+        unitPrice: Number(unitPrice || 0),
+        supplier,
+      },
+      {
+        onSuccess: (data) => {
+          const isLow = Number(stock) <= Number(reorderLevel);
+          setLog(
+            `✨ Added ${data.item.name} (${data.item.sku}). ${
+              isLow ? "⚠️ Stock at reorder level — event `inventory.low_stock` emitted!" : "Stock healthy."
+            }`
+          );
+          setShowAddModal(false);
+          setName("");
+          setSku("");
+          setStock("");
+          setUnitPrice("");
+        },
+        onError: (err: any) => {
+          setLog(`❌ ${err.message || "Failed to add inventory item"}`);
+        },
       }
-    } catch {
-      setLog("❌ Connection error adding item.");
-    } finally {
-      setSubmitting(false);
-    }
+    );
   }
 
-  const totalValuation = items.reduce((sum, item) => sum + item.stock * item.unitPrice, 0);
-  const lowStockItems = items.filter((item) => item.stock <= item.reorderLevel);
-
-  const filteredItems = items.filter(
-    (item) =>
-      item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.sku.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.supplier.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.category.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const totalValuation = items.reduce((sum: number, item: any) => sum + item.stock * item.unitPrice, 0);
+  const lowStockItems = items.filter((item: any) => item.stock <= item.reorderLevel);
 
   return (
     <div>
@@ -144,7 +98,7 @@ export default function InventoryPage() {
             <div className="kpi-card-icon"><FolderKanbanIcon size={18} /></div>
           </div>
           <div className="kpi-card-value">{items.length}</div>
-          <span className="kpi-card-change positive">Tracked SKUs</span>
+          <span className="kpi-card-change positive">Tracked SKUs in DB</span>
         </div>
 
         <div className="kpi-card">
@@ -206,11 +160,19 @@ export default function InventoryPage() {
         </div>
 
         <div className="dash-card-body" style={{ padding: 0 }}>
-          {loading ? (
+          {isLoading ? (
             <div style={{ padding: "var(--space-4)" }}>
               <TableRowSkeleton />
               <TableRowSkeleton />
               <TableRowSkeleton />
+            </div>
+          ) : isError ? (
+            <div style={{ padding: "var(--space-6)", textAlign: "center", color: "var(--color-danger-text)" }}>
+              ⚠️ Failed to load inventory from PostgreSQL database.
+            </div>
+          ) : items.length === 0 ? (
+            <div style={{ padding: "var(--space-6)", textAlign: "center", color: "var(--color-text-tertiary)" }}>
+              No inventory items found. Click &quot;Add Stock Item&quot; to create your first stock item in the database.
             </div>
           ) : (
             <div style={{ overflowX: "auto" }}>
@@ -226,7 +188,7 @@ export default function InventoryPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredItems.map((item) => {
+                  {items.map((item: any) => {
                     const isLow = item.stock <= item.reorderLevel;
                     return (
                       <tr key={item.id} style={{ borderBottom: "1px solid var(--color-border-subtle)" }}>
@@ -246,7 +208,7 @@ export default function InventoryPage() {
                           ${item.unitPrice.toLocaleString()}
                         </td>
                         <td data-label="Supplier" style={{ padding: "1rem", fontSize: "var(--text-xs)", color: "var(--color-text-tertiary)" }}>
-                          {item.supplier}
+                          {item.supplier || "—"}
                         </td>
                         <td data-label="Status" style={{ padding: "1rem" }}>
                           <span
@@ -386,10 +348,10 @@ export default function InventoryPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={submitting || !name.trim() || !sku.trim() || !stock}
+                  disabled={createMutation.isPending || !name.trim() || !sku.trim() || !stock}
                   className="btn btn-primary"
                 >
-                  {submitting ? "Saving..." : "Add Stock Item"}
+                  {createMutation.isPending ? "Saving to DB..." : "Add Stock Item"}
                 </button>
               </div>
             </form>
