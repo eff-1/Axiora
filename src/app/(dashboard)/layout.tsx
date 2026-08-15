@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import Sidebar from "@/components/layout/Sidebar";
 import Topbar from "@/components/layout/Topbar";
+import { CommandPalette } from "@/components/layout/CommandPalette";
 
 export default function DashboardLayout({
   children,
@@ -35,6 +36,7 @@ export default function DashboardLayout({
 
   return (
     <div className="app-shell">
+      <CommandPalette />
       {/* Mobile overlay */}
       {mobileOpen && (
         <div

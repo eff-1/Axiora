@@ -7,23 +7,13 @@ import {
   HelpCircleIcon,
   MenuIcon,
   SparklesIcon,
-  CheckCircleIcon,
   DollarSignIcon,
   UsersIcon,
   FolderKanbanIcon,
   ZapIcon,
-  XIcon
 } from "@/components/ui/icons";
-
-interface NotificationItem {
-  id: string;
-  event: string;
-  title: string;
-  message: string;
-  timestamp: string;
-  read: boolean;
-  type: "finance" | "crm" | "project" | "system";
-}
+import { useUIStore, useNotificationStore } from "@/store";
+import { useNotifications } from "@/hooks/queries";
 
 interface TopbarProps {
   collapsed: boolean;
@@ -34,60 +24,34 @@ interface TopbarProps {
 export default function Topbar({ collapsed, title = "Dashboard", onMobileMenuToggle }: TopbarProps) {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [showNotifications, setShowNotifications] = useState(false);
-  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
   const popoverRef = useRef<HTMLDivElement>(null);
+
+  const setCommandPaletteOpen = useUIStore((s) => s.setCommandPaletteOpen);
+  const { data: dbNotifications = [] } = useNotifications();
+  const { notifications, markAllRead, setNotifications } = useNotificationStore();
 
   useEffect(() => {
     const savedTheme = (localStorage.getItem("axiora-theme") as "dark" | "light" | null) || "dark";
     setTheme(savedTheme);
     document.documentElement.setAttribute("data-theme", savedTheme);
-
-    fetchNotifications();
   }, []);
 
-  async function fetchNotifications() {
-    try {
-      const res = await fetch("/api/notifications");
-      const data = await res.json();
-      if (data.success) {
-        setNotifications(data.notifications);
-        setUnreadCount(data.unreadCount);
-      }
-    } catch {
-      // Fallback notifications if offline
-      setNotifications([
-        {
-          id: "1",
-          event: "invoice.paid",
-          title: "Invoice #INV-2026-004 Paid",
-          message: "$1,200.00 received from Enterprise Solutions Ltd.",
-          timestamp: "5m ago",
-          read: false,
-          type: "finance",
-        },
-        {
-          id: "2",
-          event: "customer.created",
-          title: "New Enterprise Account",
-          message: "Acme Corp onboarded with $45,000 ARR tier.",
-          timestamp: "25m ago",
-          read: false,
-          type: "crm",
-        },
-        {
-          id: "3",
-          event: "ai.action_executed",
-          title: "Finance AI Risk Flag",
-          message: "Overdue invoice flagged and automated follow-up scheduled.",
-          timestamp: "1h ago",
-          read: true,
-          type: "system",
-        },
-      ]);
-      setUnreadCount(2);
+  // Sync DB Notifications to Zustand Store
+  useEffect(() => {
+    if (dbNotifications && dbNotifications.length > 0) {
+      setNotifications(
+        dbNotifications.map((n: any) => ({
+          id: n.id,
+          title: n.title,
+          message: n.message,
+          type: n.type || "INFO",
+          readAt: n.readAt,
+          link: n.link,
+          createdAt: n.createdAt,
+        }))
+      );
     }
-  }
+  }, [dbNotifications, setNotifications]);
 
   const toggleTheme = () => {
     const nextTheme = theme === "dark" ? "light" : "dark";
@@ -96,18 +60,15 @@ export default function Topbar({ collapsed, title = "Dashboard", onMobileMenuTog
     document.documentElement.setAttribute("data-theme", nextTheme);
   };
 
-  const markAllAsRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
-    setUnreadCount(0);
-  };
+  const unreadCount = notifications.filter((n) => !n.readAt).length;
 
   const getTypeIcon = (type: string) => {
     switch (type) {
-      case "finance":
+      case "SUCCESS":
         return <DollarSignIcon size={14} color="var(--color-brand-primary)" />;
-      case "crm":
+      case "INFO":
         return <UsersIcon size={14} color="var(--color-accent)" />;
-      case "project":
+      case "WARNING":
         return <FolderKanbanIcon size={14} color="var(--color-warning)" />;
       default:
         return <ZapIcon size={14} color="var(--color-brand-primary)" />;
@@ -117,7 +78,6 @@ export default function Topbar({ collapsed, title = "Dashboard", onMobileMenuTog
   return (
     <header className={`topbar ${collapsed ? "sidebar-collapsed" : ""}`}>
       <div className="topbar-left">
-        {/* Hamburger menu — visible only on mobile via CSS */}
         <button
           className="topbar-mobile-menu"
           onClick={onMobileMenuToggle}
@@ -129,7 +89,13 @@ export default function Topbar({ collapsed, title = "Dashboard", onMobileMenuTog
       </div>
 
       <div className="topbar-right">
-        <button className="topbar-search" id="global-search">
+        {/* CLICKABLE GLOBAL SEARCH BUTTON → OPENS COMMAND PALETTE */}
+        <button
+          className="topbar-search"
+          id="global-search"
+          onClick={() => setCommandPaletteOpen(true)}
+          style={{ cursor: "pointer" }}
+        >
           <SearchIcon size={16} color="var(--color-text-tertiary)" />
           <span className="topbar-search-text">Search anything…</span>
           <span className="topbar-search-shortcut">⌘K</span>
@@ -170,7 +136,7 @@ export default function Topbar({ collapsed, title = "Dashboard", onMobileMenuTog
                 </div>
                 {unreadCount > 0 && (
                   <button
-                    onClick={markAllAsRead}
+                    onClick={markAllRead}
                     className="notifications-clear-btn"
                   >
                     Mark all read
@@ -185,7 +151,7 @@ export default function Topbar({ collapsed, title = "Dashboard", onMobileMenuTog
                   notifications.map((item) => (
                     <div
                       key={item.id}
-                      className={`notification-item-card ${!item.read ? "unread" : ""}`}
+                      className={`notification-item-card ${!item.readAt ? "unread" : ""}`}
                     >
                       <div className="notification-icon-wrapper">
                         {getTypeIcon(item.type)}
@@ -193,9 +159,11 @@ export default function Topbar({ collapsed, title = "Dashboard", onMobileMenuTog
                       <div style={{ flex: 1 }}>
                         <div className="notification-item-title">{item.title}</div>
                         <div className="notification-item-msg">{item.message}</div>
-                        <div className="notification-item-time">{item.timestamp}</div>
+                        <div className="notification-item-time">
+                          {new Date(item.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                        </div>
                       </div>
-                      {!item.read && <span className="notification-unread-indicator"></span>}
+                      {!item.readAt && <span className="notification-unread-indicator"></span>}
                     </div>
                   ))
                 )}

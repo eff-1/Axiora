@@ -38,6 +38,7 @@ model Organization {
   inventoryItems  InventoryItem[]
   employees       Employee[]
   notifications   Notification[]
+  aiChatSessions  AIChatSession[]
 
   @@map("organizations")
 }
@@ -73,6 +74,7 @@ model User {
   auditLogs     AuditLog[]
   messages      Message[]
   notifications Notification[]
+  aiChatSessions AIChatSession[]
 
   @@index([orgId])
   @@index([email])
@@ -310,21 +312,43 @@ enum WorkflowStatus {
 }
 
 model Workflow {
-  id          String         @id @default(cuid())
-  name        String
-  trigger     String
-  actions     Int            @default(0)
-  runs        Int            @default(0)
-  status      WorkflowStatus @default(ACTIVE)
-  lastRunAt   DateTime?
-  createdAt   DateTime       @default(now())
-  updatedAt   DateTime       @updatedAt
+  id           String         @id @default(cuid())
+  name         String
+  description  String?
+  triggerEvent String         @default("invoice.overdue") // e.g., "invoice.overdue", "customer.created", "task.status_changed", "appointment.booked"
+  actionType   String         @default("SEND_EMAIL")      // e.g., "SEND_EMAIL", "CREATE_TASK", "CREATE_NOTIFICATION", "LOG_AUDIT"
+  actionConfig String?        // JSON config string for action execution
+  trigger      String?        // Legacy compatibility field
+  actions      Int?           @default(1) // Legacy compatibility field
+  runs         Int            @default(0)
+  status       WorkflowStatus @default(ACTIVE)
+  lastRunAt    DateTime?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
 
   orgId String
   org   Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
 
+  logs WorkflowLog[]
+
   @@index([orgId])
+  @@index([orgId, status])
+  @@index([orgId, triggerEvent])
   @@map("workflows")
+}
+
+model WorkflowLog {
+  id          String   @id @default(cuid())
+  status      String   // "SUCCESS" | "FAILED" | "SKIPPED"
+  details     String
+  executedAt  DateTime @default(now())
+
+  workflowId String
+  workflow   Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+
+  @@index([workflowId])
+  @@index([executedAt])
+  @@map("workflow_logs")
 }
 
 // ============================================================
@@ -375,6 +399,44 @@ model AIMemory {
   @@index([orgId])
   @@index([orgId, scope])
   @@map("ai_memories")
+}
+
+model AIChatSession {
+  id        String   @id @default(cuid())
+  title     String   @default("New Conversation")
+  mode      String   @default("general")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  orgId String
+  org   Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  userId String?
+  user   User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  messages AIChatMessage[]
+
+  @@index([orgId])
+  @@index([orgId, updatedAt])
+  @@map("ai_chat_sessions")
+}
+
+model AIChatMessage {
+  id        String   @id @default(cuid())
+  role      String   // "user" | "assistant"
+  modeId    String   @default("general")
+  modeName  String   @default("Axiora AI")
+  content   String
+  toolsUsed String?  // JSON array string
+  actions   String?  // JSON array string of pendingActions
+  createdAt DateTime @default(now())
+
+  sessionId String
+  session   AIChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+  @@index([sessionId, createdAt])
+  @@map("ai_chat_messages")
 }
 
 // ============================================================

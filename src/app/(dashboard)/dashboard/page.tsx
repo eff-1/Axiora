@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import { CardSkeleton, TableRowSkeleton } from "@/components/ui/skeleton-loader";
 import {
   DollarSignIcon,
@@ -222,54 +223,54 @@ export default function DashboardPage() {
               Unified capabilities currently provisioned for this workspace
             </p>
             <div className="modules-grid">
-              <div className="module-card">
+              <Link href="/dashboard/customers" className="module-card">
                 <div className="module-card-icon">
                   <UsersIcon size={20} />
                 </div>
                 <div className="module-card-name">CRM</div>
                 <div className="module-card-desc">Customer records, pipeline & communication history</div>
                 <div className="module-card-status">Active</div>
-              </div>
-              <div className="module-card">
+              </Link>
+              <Link href="/dashboard/calendar" className="module-card">
                 <div className="module-card-icon">
                   <CalendarIcon size={20} />
                 </div>
                 <div className="module-card-name">Calendar</div>
                 <div className="module-card-desc">Schedule coordination & booking infrastructure</div>
                 <div className="module-card-status">Active</div>
-              </div>
-              <div className="module-card">
+              </Link>
+              <Link href="/dashboard/invoices" className="module-card">
                 <div className="module-card-icon">
                   <FileTextIcon size={20} />
                 </div>
                 <div className="module-card-name">Invoicing</div>
                 <div className="module-card-desc">Billing, automated receipts & cash tracking</div>
                 <div className="module-card-status">Active</div>
-              </div>
-              <div className="module-card">
+              </Link>
+              <Link href="/dashboard/workflows" className="module-card">
                 <div className="module-card-icon">
                   <ZapIcon size={20} />
                 </div>
-                <div className="module-card-name">Automation</div>
+                <div className="module-card-name">Workflows</div>
                 <div className="module-card-desc">Event-driven triggers & background workflows</div>
                 <div className="module-card-status">Active</div>
-              </div>
-              <div className="module-card">
+              </Link>
+              <Link href="/dashboard/analytics" className="module-card">
                 <div className="module-card-icon">
                   <BarChartIcon size={20} />
                 </div>
                 <div className="module-card-name">Analytics</div>
                 <div className="module-card-desc">Real-time reporting & operational forecasting</div>
                 <div className="module-card-status">Active</div>
-              </div>
-              <div className="module-card">
+              </Link>
+              <Link href="/dashboard/ai" className="module-card">
                 <div className="module-card-icon">
                   <SparklesIcon size={20} />
                 </div>
-                <div className="module-card-name">AI Employees</div>
+                <div className="module-card-name">AI Assistant</div>
                 <div className="module-card-desc">Autonomous specialists for sales, finance & ops</div>
                 <div className="module-card-status">Active</div>
-              </div>
+              </Link>
             </div>
           </div>
         </div>

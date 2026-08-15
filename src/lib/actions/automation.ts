@@ -31,7 +31,7 @@ export async function triggerWorkflowTestAction(workflowId: string, orgId: strin
     orgId,
     workflowId: workflow.id,
     workflowName: workflow.name,
-    trigger: workflow.trigger,
+    trigger: workflow.triggerEvent || workflow.trigger || "",
   });
 
   // Execute workflow engine

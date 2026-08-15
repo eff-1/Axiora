@@ -64,7 +64,7 @@ export async function POST(req: Request) {
       orgId,
       workflowId: workflow.id,
       workflowName: workflow.name,
-      trigger: workflow.trigger,
+      trigger: workflow.triggerEvent || workflow.trigger || "",
     });
 
     return NextResponse.json({ success: true, workflow });

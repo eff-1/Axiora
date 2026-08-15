@@ -1,38 +1,107 @@
-# Axiora — AI Business Operating System
+# Axiora — AI-Native Business Operating System
 
-> The world's most intelligent Business Operating System built by HafTech. Unifying operations, automating workflows, and empowering teams with AI intelligence.
+Axiora is an AI-native Business Operating System developed by HafTech. It replaces fragmented business software by unifying core operations—CRM, Invoicing, HR, Projects, Inventory, Support, and Automation—into a single intelligent platform.
+
+Unlike standard chatbots or isolated dashboards, Axiora embeds intelligence directly into daily workflows. The platform operates on live organizational data to provide executive insights, automate routine processes, and execute verified operational actions.
+
+---
+
+## Key Pillars
+
+### 1. Unified Intelligence Layer
+Axiora features a single, business-aware AI engine rather than separate isolated chatbots. The AI dynamically adapts its focus across nine operating modes:
+- **General Mode**: Cross-functional visibility across all business data.
+- **Executive Mode**: Strategic oversight, COO-level synthesis, and growth metrics.
+- **Sales Mode**: CRM pipeline velocity, lead scoring, and proposal drafting.
+- **Finance Mode**: Invoicing, receivables, cash flow analysis, and payment reminders.
+- **Operations Mode**: Project milestones, Kanban task tracking, and delivery bottleneck detection.
+- **Support Mode**: Customer success communications and inquiry resolution.
+- **Analytics Mode**: Data trends, KPI forecasting, and anomaly detection.
+- **HR Mode**: Employee directory, onboarding workflows, and team allocation.
+- **Reception Mode**: Calendar availability and meeting coordination.
+
+### 2. Governed Action Execution
+Tool execution is strictly partitioned to guarantee data safety:
+- **Read Tools**: Query live database records (revenue, CRM, tasks, calendar, inventory) automatically to ground AI answers in fact.
+- **Write Tools**: Prepare structured proposals for high-consequence operations (email dispatches, lead creations, task assignments, calendar events, invoice status updates) that require explicit human verification and approval before execution.
+
+### 3. Workflow Automation Engine
+An event-driven execution system connected to an internal EventBus. Business events trigger automated rules without manual intervention:
+- Automated payment reminders via Resend when invoices pass due dates.
+- Automatic task creation in active project boards upon lead onboarding.
+- Real-time platform notifications and security audit logs for all executed rules.
+
+---
+
+## Functional Modules
+
+- **CRM & Pipeline**: Account management, lifetime value tracking, contact history, and lead scoring.
+- **Invoicing & Billing**: Invoice creation, payment tracking, automated digital receipts, and overdue management.
+- **Projects & Kanban**: Milestone tracking, task assignment, priority management, and status boards.
+- **HR & Staff Management**: Team directory, role allocation, department organization, and onboarding status.
+- **Calendar & Scheduling**: Meeting scheduling, agenda summary, and event coordination.
+- **Inventory & Supply Chain**: Stock tracking, low-stock warnings, reorder thresholds, and SKU management.
+- **Support Inbox**: Centralized message threads and customer communication channels.
+- **Analytics & BI**: Metric dashboards, financial aggregations, and operational logs.
+- **Audit & Security**: Comprehensive audit trails recording user and system actions for compliance.
+
+---
+
+## Technical Stack
+
+- **Framework**: Next.js (App Router), React, TypeScript
+- **Database**: PostgreSQL (Neon Serverless), Prisma ORM
+- **AI Integration**: Google Gemini Flash via Vercel AI SDK
+- **Email Engine**: Nodemailer with Resend API fallback
+- **Authentication**: NextAuth.js
+- **Styling**: Vanilla CSS design system with custom HSL tokens
+
+---
 
 ## Getting Started
 
-First, run the development server:
+### Prerequisites
+- Node.js 18.x or higher
+- PostgreSQL database URL
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+### Installation
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+1. Clone the repository:
+   ```bash
+   git clone https://github.com/HafTech/Axiora.git
+   cd Axiora
+   ```
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+2. Install dependencies:
+   ```bash
+   npm install
+   ```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+3. Configure environment variables in a `.env` file:
+   ```env
+   DATABASE_URL="postgresql://user:password@host/neondb?sslmode=require"
+   AUTH_SECRET="your-32-character-auth-secret"
+   NEXTAUTH_SECRET="your-32-character-auth-secret"
+   NEXTAUTH_URL="http://localhost:3000"
+   GOOGLE_GENERATIVE_AI_API_KEY="your-gemini-api-key"
+   RESEND_API_KEY="your-resend-api-key"
+   ```
 
-## Learn More
+4. Push the database schema:
+   ```bash
+   npx prisma generate
+   npx prisma db push
+   ```
 
-To learn more about Next.js, take a look at the following resources:
+5. Run the development server:
+   ```bash
+   npm run dev
+   ```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+6. Open [http://localhost:3000](http://localhost:3000) in your browser.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+---
 
-## Deploy on Vercel
+## License
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Copyright HafTech. All rights reserved.

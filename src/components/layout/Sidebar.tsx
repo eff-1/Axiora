@@ -41,6 +41,7 @@ const navSections = [
   {
     label: "Operations",
     items: [
+      { name: "Workflows", href: "/dashboard/workflows", icon: ZapIcon, badge: "NEW" },
       { name: "Automation", href: "/dashboard/automation", icon: ZapIcon, badge: null },
       { name: "Analytics", href: "/dashboard/analytics", icon: BarChartIcon, badge: null },
       { name: "Projects", href: "/dashboard/projects", icon: FolderKanbanIcon, badge: null },
