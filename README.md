@@ -82,7 +82,7 @@ An event-driven execution system connected to an internal EventBus. Business eve
    DATABASE_URL="postgresql://user:password@host/neondb?sslmode=require"
    AUTH_SECRET="your-32-character-auth-secret"
    NEXTAUTH_SECRET="your-32-character-auth-secret"
-   NEXTAUTH_URL="http://localhost:3000"
+   NEXTAUTH_URL="axiora io"
    GOOGLE_GENERATIVE_AI_API_KEY="your-gemini-api-key"
    RESEND_API_KEY="your-resend-api-key"
    ```
