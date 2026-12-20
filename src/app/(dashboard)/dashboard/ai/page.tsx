@@ -2,34 +2,15 @@
 
 import { useState, useRef, useEffect, useCallback } from "react";
 import Link from "next/link";
+import { useSession } from "next-auth/react";
 import {
-  SparklesIcon,
+  AxioraLogoIcon,
   SendIcon,
-  UsersIcon,
-  TrendingUpIcon,
-  DollarSignIcon,
-  TargetIcon,
-  BarChartIcon,
-  ShieldIcon,
-  CheckCircleIcon,
-  ChevronDownIcon,
-  PaperclipIcon,
-  MicIcon,
-  ClockIcon,
-  SettingsIcon,
-  InfoIcon,
-  ZapIcon,
+  MenuIcon,
   XIcon,
-  ChevronRightIcon,
-  FileTextIcon,
-  AlertTriangleIcon,
+  PlusIcon,
 } from "@/components/ui/icons";
-import { AxioraSelect } from "@/components/ui/AxioraSelect";
-import { OPERATING_MODES, type OperatingMode } from "@/lib/ai/operating-modes";
-
-// ============================================================
-// Types
-// ============================================================
+import { OPERATING_MODES } from "@/lib/ai/operating-modes";
 
 interface PendingAction {
   id: string;
@@ -40,6 +21,7 @@ interface PendingAction {
 }
 
 interface ChatMessage {
+  id: string;
   sender: "user" | "ai";
   modeId: string;
   modeName: string;
@@ -49,30 +31,41 @@ interface ChatMessage {
   timestamp: string;
 }
 
-// ============================================================
-// Icon Mapping
-// ============================================================
+interface ConversationSummary {
+  id: string;
+  title: string;
+  mode: string;
+  updatedAt: string;
+}
 
-const modeIcons: Record<string, any> = {
-  general: SparklesIcon,
-  executive: ShieldIcon,
-  sales: TrendingUpIcon,
-  finance: DollarSignIcon,
-  operations: TargetIcon,
-  support: UsersIcon,
-  analytics: BarChartIcon,
-  hr: ZapIcon,
-  receptionist: ClockIcon,
+const TOOL_SOURCE_MAP: Record<string, { label: string; href: string }> = {
+  getBusinessOverview: { label: "Overview", href: "/dashboard" },
+  getRevenueAnalysis: { label: "Invoices", href: "/dashboard/invoices" },
+  getCustomerInsights: { label: "Customers", href: "/dashboard/customers" },
+  getProjectStatus: { label: "Projects", href: "/dashboard/projects" },
+  getTeamDirectory: { label: "HR & Staff", href: "/dashboard/hr" },
+  getCalendarAgenda: { label: "Calendar", href: "/dashboard/calendar" },
+  getInventoryStatus: { label: "Inventory", href: "/dashboard/inventory" },
+  getConversationInbox: { label: "Inbox", href: "/dashboard/inbox" },
+  proposeEmail: { label: "Inbox", href: "/dashboard/inbox" },
+  proposeCustomerCreate: { label: "Customers", href: "/dashboard/customers" },
+  proposeTaskCreate: { label: "Tasks", href: "/dashboard/tasks" },
+  proposeCalendarEvent: { label: "Calendar", href: "/dashboard/calendar" },
+  proposeInvoiceUpdate: { label: "Invoices", href: "/dashboard/invoices" },
 };
 
-// ============================================================
-// Action Approval Card Component
-// ============================================================
+const AVAILABLE_MODES = ["general", "executive", "sales", "finance", "operations", "support", "analytics"] as const;
 
-function ActionCard({ action, onComplete }: { action: PendingAction; onComplete: (success: boolean, message: string) => void }) {
-  const [status, setStatus] = useState<"PENDING" | "EXECUTING" | "DONE" | "REJECTED">("PENDING");
-  const [editData, setEditData] = useState(action.data);
-  const [isEditing, setIsEditing] = useState(false);
+function ActionProposalCard({
+  action,
+  onComplete,
+}: {
+  action: PendingAction;
+  onComplete: (ok: boolean, msg: string) => void;
+}) {
+  const [status, setStatus] = useState<"PENDING" | "EXECUTING" | "APPROVED" | "DISMISSED">("PENDING");
+  const [editing, setEditing] = useState(false);
+  const [formData, setFormData] = useState<Record<string, any>>(action.data || {});
 
   async function handleApprove() {
     setStatus("EXECUTING");
@@ -80,1039 +73,863 @@ function ActionCard({ action, onComplete }: { action: PendingAction; onComplete:
       const res = await fetch("/api/ai/approve-action", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: { ...action, data: editData } }),
+        body: JSON.stringify({ action: { ...action, data: formData } }),
       });
       const data = await res.json();
-      if (data.success) {
-        setStatus("DONE");
-        onComplete(true, data.message || "Action completed successfully.");
+      if (res.ok && data.success) {
+        setStatus("APPROVED");
+        onComplete(true, data.message || `${action.title} completed.`);
       } else {
         setStatus("PENDING");
-        onComplete(false, data.error || "Action failed.");
+        onComplete(false, data.error || "Action execution failed.");
       }
     } catch {
       setStatus("PENDING");
-      onComplete(false, "Network error executing action.");
+      onComplete(false, "Network error while executing action.");
     }
   }
 
-  function handleReject() {
-    setStatus("REJECTED");
-    onComplete(false, "Action rejected by user.");
-  }
-
-  if (status === "DONE") {
-    return (
-      <div className="ax-action-card ax-action-done">
-        <div className="ax-action-header">
-          <CheckCircleIcon size={16} />
-          <span>✓ {action.title} — Completed</span>
-        </div>
-      </div>
-    );
-  }
-
-  if (status === "REJECTED") {
-    return (
-      <div className="ax-action-card ax-action-rejected">
-        <div className="ax-action-header">
-          <XIcon size={14} />
-          <span>Canceled: {action.title}</span>
-        </div>
-      </div>
-    );
-  }
-
-  const typeColors: Record<string, string> = {
-    email: "#f59e0b",
-    customer: "#10b981",
-    task: "#06b6d4",
-    calendar: "#8b5cf6",
-    invoice: "#f97316",
-  };
-  const color = typeColors[action.type] || "#00BFA6";
-
   return (
-    <div className="ax-action-card" style={{ borderColor: `${color}40` }}>
-      {/* Header */}
-      <div className="ax-action-header" style={{ color }}>
-        <AlertTriangleIcon size={14} />
-        <span>{action.type === "email" ? "⚠️ Human Verification Required" : "⚡ Action Requires Approval"}</span>
-        <span className="ax-action-badge" style={{ background: `${color}20`, color }}>
-          PENDING
+    <div
+      style={{
+        border: "1px solid var(--color-surface-border)",
+        borderRadius: 8,
+        padding: "14px 16px",
+        background: "var(--color-surface)",
+        marginTop: 12,
+      }}
+    >
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 8 }}>
+        <div>
+          <span style={{ fontFamily: "var(--font-mono)", fontSize: "0.7rem", color: "var(--color-brand-primary)", textTransform: "uppercase" }}>
+            Proposed {action.type}
+          </span>
+          <div style={{ fontSize: "0.9rem", fontWeight: 600, color: "var(--color-text-primary)" }}>{action.title}</div>
+        </div>
+        <span style={{ fontFamily: "var(--font-mono)", fontSize: "0.72rem", color: "var(--color-text-tertiary)" }}>
+          {status}
         </span>
       </div>
 
-      {/* Action Title */}
-      <div className="ax-action-title">{action.title}</div>
-      {action.description && <div className="ax-action-desc">{action.description}</div>}
-
-      {/* Type-specific content */}
-      {action.type === "email" && (
-        <div className="ax-action-body">
-          <div className="ax-action-field">
-            <label>To:</label>
-            <input
-              value={editData.to || ""}
-              onChange={(e) => setEditData({ ...editData, to: e.target.value })}
-              className="ax-action-input"
-            />
-          </div>
-          <div className="ax-action-field">
-            <label>Subject:</label>
-            <input
-              value={editData.subject || ""}
-              onChange={(e) => setEditData({ ...editData, subject: e.target.value })}
-              className="ax-action-input"
-            />
-          </div>
-          <div className="ax-action-field">
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <label>Body:</label>
-              <button onClick={() => setIsEditing(!isEditing)} className="ax-action-edit-btn">
-                {isEditing ? "Done" : "✎ Edit"}
-              </button>
-            </div>
-            <textarea
-              rows={8}
-              value={editData.body || ""}
-              onChange={(e) => setEditData({ ...editData, body: e.target.value })}
-              className="ax-action-textarea"
-              style={{ borderColor: isEditing ? color : "rgba(255,255,255,0.08)" }}
-            />
-          </div>
-        </div>
+      {action.description && (
+        <p style={{ fontSize: "0.8125rem", color: "var(--color-text-secondary)", marginBottom: 10 }}>
+          {action.description}
+        </p>
       )}
 
-      {action.type === "customer" && (
-        <div className="ax-action-body">
-          <div className="ax-action-detail-grid">
-            <div><strong>Name:</strong> {editData.name}</div>
-            {editData.company && <div><strong>Company:</strong> {editData.company}</div>}
-            {editData.email && <div><strong>Email:</strong> {editData.email}</div>}
-            <div><strong>Status:</strong> {editData.status}</div>
-            {editData.estimatedLtv > 0 && <div><strong>Est. LTV:</strong> ${editData.estimatedLtv?.toLocaleString()}</div>}
+      <div style={{ display: "grid", gap: 8, marginBottom: 12 }}>
+        {Object.entries(formData).map(([key, val]) => (
+          <div key={key} style={{ display: "grid", gridTemplateColumns: "110px 1fr", gap: 8, alignItems: "center" }}>
+            <span style={{ fontFamily: "var(--font-mono)", fontSize: "0.74rem", color: "var(--color-text-tertiary)" }}>
+              {key}
+            </span>
+            {editing ? (
+              <input
+                type="text"
+                value={String(val ?? "")}
+                onChange={(e) => setFormData((prev) => ({ ...prev, [key]: e.target.value }))}
+                style={{
+                  padding: "6px 8px",
+                  borderRadius: 6,
+                  border: "1px solid var(--color-surface-border)",
+                  background: "var(--color-bg-root)",
+                  color: "var(--color-text-primary)",
+                  fontSize: "0.8125rem",
+                }}
+              />
+            ) : (
+              <span style={{ fontSize: "0.8125rem", color: "var(--color-text-primary)", wordBreak: "break-word" }}>
+                {String(val ?? "")}
+              </span>
+            )}
           </div>
-        </div>
-      )}
-
-      {action.type === "task" && (
-        <div className="ax-action-body">
-          <div className="ax-action-detail-grid">
-            <div><strong>Task:</strong> {editData.title}</div>
-            {editData.projectName && <div><strong>Project:</strong> {editData.projectName}</div>}
-            <div><strong>Priority:</strong> {["Low", "Medium", "High", "Critical"][editData.priority] || "Medium"}</div>
-          </div>
-        </div>
-      )}
-
-      {action.type === "calendar" && (
-        <div className="ax-action-body">
-          <div className="ax-action-detail-grid">
-            <div><strong>Event:</strong> {editData.title}</div>
-            <div><strong>Type:</strong> {editData.type}</div>
-            {editData.startTime && <div><strong>Start:</strong> {new Date(editData.startTime).toLocaleString()}</div>}
-            {editData.location && <div><strong>Location:</strong> {editData.location}</div>}
-          </div>
-        </div>
-      )}
-
-      {action.type === "invoice" && (
-        <div className="ax-action-body">
-          <div className="ax-action-detail-grid">
-            {editData.invoiceNumber && <div><strong>Invoice:</strong> {editData.invoiceNumber}</div>}
-            <div><strong>New Status:</strong> <span style={{ color }}>{editData.newStatus}</span></div>
-          </div>
-        </div>
-      )}
-
-      {/* Action Buttons */}
-      <div className="ax-action-buttons">
-        <button className="btn btn-secondary ax-action-btn-cancel" onClick={handleReject}>
-          Cancel
-        </button>
-        <button
-          className="btn btn-primary ax-action-btn-approve"
-          disabled={status === "EXECUTING"}
-          onClick={handleApprove}
-          style={{ background: color }}
-        >
-          {status === "EXECUTING"
-            ? "Executing..."
-            : action.type === "email"
-            ? "Approve & Send ✉️"
-            : "Approve ✓"}
-        </button>
+        ))}
       </div>
+
+      {status === "PENDING" && (
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button
+            type="button"
+            onClick={handleApprove}
+            className="btn btn-primary"
+            style={{ minHeight: 38, padding: "0 14px" }}
+          >
+            Approve
+          </button>
+          <button
+            type="button"
+            onClick={() => setEditing((v) => !v)}
+            className="btn btn-secondary"
+            style={{ minHeight: 38, padding: "0 14px" }}
+          >
+            {editing ? "Done editing" : "Edit"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatus("DISMISSED")}
+            className="btn btn-secondary"
+            style={{ minHeight: 38, padding: "0 14px" }}
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
     </div>
   );
 }
 
-// ============================================================
-// Simple Markdown Renderer
-// ============================================================
+export default function AIAssistantPage() {
+  const { data: session } = useSession();
+  const user = session?.user as { firstName?: string; role?: string } | undefined;
 
-function renderMarkdown(text: string) {
-  if (!text) return null;
-
-  const lines = text.split("\n");
-  const elements: React.ReactNode[] = [];
-  let inList = false;
-  let listItems: React.ReactNode[] = [];
-
-  function flushList() {
-    if (listItems.length > 0) {
-      elements.push(<ul key={`list-${elements.length}`} className="ax-md-list">{listItems}</ul>);
-      listItems = [];
-      inList = false;
-    }
-  }
-
-  lines.forEach((line, i) => {
-    // Bold: **text**
-    const processInline = (str: string): React.ReactNode => {
-      const parts: React.ReactNode[] = [];
-      let remaining = str;
-      let key = 0;
-
-      while (remaining.length > 0) {
-        const boldMatch = remaining.match(/\*\*(.+?)\*\*/);
-        if (boldMatch && boldMatch.index !== undefined) {
-          if (boldMatch.index > 0) {
-            parts.push(remaining.slice(0, boldMatch.index));
-          }
-          parts.push(<strong key={key++}>{boldMatch[1]}</strong>);
-          remaining = remaining.slice(boldMatch.index + boldMatch[0].length);
-        } else {
-          parts.push(remaining);
-          break;
-        }
-      }
-      return parts.length === 1 ? parts[0] : <>{parts}</>;
-    };
-
-    const trimmed = line.trim();
-
-    // Headers
-    if (trimmed.startsWith("### ")) {
-      flushList();
-      elements.push(<h4 key={i} className="ax-md-h3">{processInline(trimmed.slice(4))}</h4>);
-    } else if (trimmed.startsWith("## ")) {
-      flushList();
-      elements.push(<h3 key={i} className="ax-md-h2">{processInline(trimmed.slice(3))}</h3>);
-    } else if (trimmed.startsWith("# ")) {
-      flushList();
-      elements.push(<h2 key={i} className="ax-md-h1">{processInline(trimmed.slice(2))}</h2>);
-    }
-    // Bullet points
-    else if (/^[-•*]\s/.test(trimmed)) {
-      inList = true;
-      listItems.push(<li key={i}>{processInline(trimmed.replace(/^[-•*]\s/, ""))}</li>);
-    }
-    // Numbered lists
-    else if (/^\d+\.\s/.test(trimmed)) {
-      inList = true;
-      listItems.push(<li key={i}>{processInline(trimmed.replace(/^\d+\.\s/, ""))}</li>);
-    }
-    // Horizontal rule
-    else if (/^---+$/.test(trimmed)) {
-      flushList();
-      elements.push(<hr key={i} className="ax-md-hr" />);
-    }
-    // Empty line
-    else if (trimmed === "") {
-      flushList();
-    }
-    // Normal paragraph
-    else {
-      flushList();
-      elements.push(<p key={i} className="ax-md-p">{processInline(trimmed)}</p>);
-    }
-  });
-
-  flushList();
-  return <div className="ax-md-content">{elements}</div>;
-}
-
-// ============================================================
-// Tool Execution Indicator
-// ============================================================
-
-function ToolIndicator({ toolName }: { toolName: string }) {
-  const toolLabels: Record<string, string> = {
-    getBusinessOverview: "📊 Analyzed business overview",
-    getRevenueAnalysis: "💰 Queried financial data",
-    getCustomerInsights: "👥 Queried CRM records",
-    getProjectStatus: "🎯 Checked project status",
-    getTeamDirectory: "👤 Loaded team directory",
-    getCalendarAgenda: "📅 Checked calendar",
-    getInventoryStatus: "📦 Checked inventory",
-    getConversationInbox: "💬 Loaded support inbox",
-    proposeEmail: "✉️ Drafted email for review",
-    proposeCustomerCreate: "👤 Prepared CRM entry",
-    proposeTaskCreate: "✅ Prepared task creation",
-    proposeCalendarEvent: "📅 Prepared calendar event",
-    proposeInvoiceUpdate: "📄 Prepared invoice update",
-  };
-
-  return (
-    <div className="ax-tool-indicator">
-      <span>{toolLabels[toolName] || `⚡ Used: ${toolName}`}</span>
-    </div>
-  );
-}
-
-// ============================================================
-// Main AI Page Component
-// ============================================================
-
-export default function AIPage() {
-  const [mounted, setMounted] = useState(false);
-  const [activeMode, setActiveMode] = useState<OperatingMode>(OPERATING_MODES.general);
+  const [sessions, setSessions] = useState<ConversationSummary[]>([]);
+  const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [inputText, setInputText] = useState("");
+  const [selectedSources, setSelectedSources] = useState<string[]>([]);
+  const [showSourcesPanel, setShowSourcesPanel] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+
+  const [modeId, setModeId] = useState<string>("general");
+  const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
-  const [showModeMenu, setShowModeMenu] = useState(false);
-  const [isInputFocused, setIsInputFocused] = useState(false);
-  const [viewMode, setViewMode] = useState<"chat" | "memory">("chat");
+  const [error, setError] = useState<string | null>(null);
+  const [isEmptyWorkspace, setIsEmptyWorkspace] = useState(false);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameText, setRenameText] = useState("");
 
-  // Memory state
-  const [memories, setMemories] = useState<any[]>([]);
-  const [memoryLoading, setMemoryLoading] = useState(false);
-  const [showAddMemoryModal, setShowAddMemoryModal] = useState(false);
-  const [newMemKey, setNewMemKey] = useState("");
-  const [newMemValue, setNewMemValue] = useState("");
-  const [newMemScope, setNewMemScope] = useState<"TENANT" | "OPERATIONAL" | "SESSION">("TENANT");
-  const [savingMemory, setSavingMemory] = useState(false);
-
-  // Chat History Session State
-  const [sessions, setSessions] = useState<any[]>([]);
-  const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
-  const [sessionsLoading, setSessionsLoading] = useState(false);
-  const [showHistoryDrawer, setShowHistoryDrawer] = useState(false);
-
-  // Dynamic Loading Progress Text State
-  const [loadingStepText, setLoadingStepText] = useState("Connecting to Axiora AI engine...");
-
-  const chatEndRef = useRef<HTMLDivElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const endRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const modeMenuRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    setMounted(true);
-    fetchMemories();
-    fetchSessions();
+  const loadSessions = useCallback(async () => {
+    try {
+      const res = await fetch("/api/ai/conversations");
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.success && Array.isArray(data.sessions)) {
+        setSessions(data.sessions);
+      }
+    } catch {
+      // ignore
+    }
   }, []);
 
-  // Dynamic Loading Text Cycle Effect
   useEffect(() => {
-    if (!loading) return;
-    const steps = [
-      "Connecting to Axiora AI engine...",
-      "Querying live business database...",
-      "Executing domain reasoning & database tools...",
-      "Structuring response & action proposals...",
-    ];
-    let stepIdx = 0;
-    setLoadingStepText(steps[0]);
-
-    const interval = setInterval(() => {
-      stepIdx = (stepIdx + 1) % steps.length;
-      setLoadingStepText(steps[stepIdx]);
-    }, 1600);
-
-    return () => clearInterval(interval);
-  }, [loading]);
-
-  async function fetchSessions() {
-    try {
-      setSessionsLoading(true);
-      const res = await fetch("/api/ai/conversations");
-      if (res.ok) {
-        const data = await res.json();
-        if (data.success && data.sessions) {
-          setSessions(data.sessions);
+    loadSessions();
+    fetch("/api/analytics/summary")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.summary) {
+          const empty =
+            (d.summary.customers?.total ?? 0) === 0 &&
+            (d.summary.invoices?.total ?? 0) === 0 &&
+            (d.summary.projects?.total ?? 0) === 0;
+          setIsEmptyWorkspace(empty);
         }
-      }
-    } catch {} finally {
-      setSessionsLoading(false);
-    }
-  }
+      })
+      .catch(() => {});
+  }, [loadSessions]);
 
-  async function createNewSession(modeId = activeMode.id) {
-    try {
-      const res = await fetch("/api/ai/conversations", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: "New Conversation", mode: modeId }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.success && data.session) {
-          setCurrentSessionId(data.session.id);
-          setMessages([]);
-          setSessions((prev) => [data.session, ...prev]);
-          setShowHistoryDrawer(false);
-          return data.session.id;
-        }
-      }
-    } catch {}
-    return null;
-  }
-
-  async function loadSession(sessionId: string) {
-    try {
-      setLoading(true);
-      const res = await fetch(`/api/ai/conversations?sessionId=${sessionId}`);
-      if (res.ok) {
-        const data = await res.json();
-        if (data.success && data.session) {
-          setCurrentSessionId(data.session.id);
-          setMessages(data.session.messages || []);
-          const targetMode = OPERATING_MODES[data.session.mode];
-          if (targetMode) setActiveMode(targetMode);
-          setShowHistoryDrawer(false);
-        }
-      }
-    } catch {} finally {
-      setLoading(false);
-    }
-  }
-
-  async function handleDeleteSession(sessionId: string, e: React.MouseEvent) {
-    e.stopPropagation();
-    try {
-      const res = await fetch(`/api/ai/conversations?sessionId=${sessionId}`, { method: "DELETE" });
-      if (res.ok) {
-        setSessions((prev) => prev.filter((s) => s.id !== sessionId));
-        if (currentSessionId === sessionId) {
-          setCurrentSessionId(null);
-          setMessages([]);
-        }
-      }
-    } catch {}
-  }
-
-  // Close mode menu on outside click
   useEffect(() => {
-    function handleClickOutside(e: MouseEvent) {
-      if (modeMenuRef.current && !modeMenuRef.current.contains(e.target as Node)) {
-        setShowModeMenu(false);
-      }
-    }
-    if (showModeMenu) {
-      document.addEventListener("mousedown", handleClickOutside);
-      return () => document.removeEventListener("mousedown", handleClickOutside);
-    }
-  }, [showModeMenu]);
+    endRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, loading]);
 
-  // Auto-scroll
-  useEffect(() => {
-    if (mounted && messages.length > 0) {
-      chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
-    }
-  }, [messages, loading, mounted]);
-
-  // Auto-resize textarea
-  useEffect(() => {
-    if (textareaRef.current) {
-      textareaRef.current.style.height = "auto";
-      textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 140)}px`;
-    }
-  }, [inputText]);
-
-  async function fetchMemories() {
+  async function selectSession(id: string) {
+    setActiveSessionId(id);
+    setMobileDrawerOpen(false);
+    setError(null);
     try {
-      setMemoryLoading(true);
-      const res = await fetch("/api/ai/memory");
-      if (res.ok) {
-        const data = await res.json();
-        if (data.success && data.memories) setMemories(data.memories);
+      const res = await fetch(`/api/ai/conversations?sessionId=${encodeURIComponent(id)}`);
+      const data = await res.json();
+      if (data.success && data.session?.messages) {
+        setMessages(
+          data.session.messages.map((m: any) => ({
+            id: m.id,
+            sender: m.role === "user" ? "user" : "ai",
+            modeId: m.modeId || "general",
+            modeName: m.modeName || "Axiora AI",
+            text: m.content,
+            toolsUsed: m.toolsUsed ? JSON.parse(m.toolsUsed) : undefined,
+            pendingActions: m.actions ? JSON.parse(m.actions) : undefined,
+            timestamp: m.createdAt,
+          }))
+        );
       }
-    } catch {} finally { setMemoryLoading(false); }
+    } catch {
+      setError("Unable to load conversation history.");
+    }
   }
 
-  async function handleAddMemory(e: React.FormEvent) {
-    e.preventDefault();
-    if (!newMemKey.trim() || !newMemValue.trim() || savingMemory) return;
-    setSavingMemory(true);
-    try {
-      const res = await fetch("/api/ai/memory", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ key: newMemKey, value: newMemValue, scope: newMemScope }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.success && data.memory) {
-          setMemories((prev) => [data.memory, ...prev.filter((m) => m.id !== data.memory.id)]);
-          setShowAddMemoryModal(false);
-          setNewMemKey("");
-          setNewMemValue("");
+  async function startNewChat() {
+    setActiveSessionId(null);
+    setMessages([]);
+    setSelectedSources([]);
+    setError(null);
+    setMobileDrawerOpen(false);
+    textareaRef.current?.focus();
+  }
+
+  async function renameSession(id: string) {
+    if (!renameText.trim()) {
+      setRenamingId(null);
+      return;
+    }
+    await fetch("/api/ai/conversations", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sessionId: id, title: renameText.trim() }),
+    });
+    setRenamingId(null);
+    loadSessions();
+  }
+
+  async function deleteSession(id: string) {
+    await fetch(`/api/ai/conversations?sessionId=${encodeURIComponent(id)}`, { method: "DELETE" });
+    if (activeSessionId === id) {
+      startNewChat();
+    }
+    loadSessions();
+  }
+
+  async function sendMessage(overridePrompt?: string) {
+    const promptText = (overridePrompt ?? input).trim();
+    if (!promptText || loading) return;
+
+    setError(null);
+    if (!overridePrompt) setInput("");
+    if (textareaRef.current) textareaRef.current.style.height = "auto";
+
+    let sessionId = activeSessionId;
+    if (!sessionId) {
+      try {
+        const createRes = await fetch("/api/ai/conversations", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: promptText.slice(0, 48),
+            mode: modeId,
+          }),
+        });
+        const createData = await createRes.json();
+        if (createData.success && createData.session?.id) {
+          sessionId = createData.session.id;
+          setActiveSessionId(sessionId);
+          loadSessions();
         }
+      } catch {
+        // continue without persistence if session creation fails
       }
-    } catch {} finally { setSavingMemory(false); }
-  }
-
-  async function handleDeleteMemory(id: string) {
-    try {
-      const res = await fetch(`/api/ai/memory?id=${id}`, { method: "DELETE" });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.success) setMemories((prev) => prev.filter((m) => m.id !== id));
-      }
-    } catch {}
-  }
-
-  const handleSendMessage = useCallback(async (textToSend?: string) => {
-    const query = textToSend || inputText;
-    if (!query.trim() || loading) return;
-
-    // Ensure session exists
-    let activeSessionId = currentSessionId;
-    if (!activeSessionId) {
-      activeSessionId = await createNewSession(activeMode.id);
     }
 
     const userMsg: ChatMessage = {
+      id: `u_${Date.now()}`,
       sender: "user",
-      modeId: activeMode.id,
-      modeName: activeMode.name,
-      text: query,
-      timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      modeId,
+      modeName: "You",
+      text: promptText,
+      timestamp: new Date().toISOString(),
     };
-
     setMessages((prev) => [...prev, userMsg]);
-    if (!textToSend) setInputText("");
-    if (textareaRef.current) textareaRef.current.style.height = "auto";
     setLoading(true);
 
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     try {
+      const historyPayload = messages.slice(-10).map((m) => ({
+        role: m.sender === "user" ? "user" : "assistant",
+        content: m.text,
+      }));
+
       const res = await fetch("/api/ai/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
         body: JSON.stringify({
-          message: query,
-          operatingMode: activeMode.id,
-          sessionId: activeSessionId || undefined,
-          history: messages.map((m) => ({
-            role: m.sender === "user" ? "user" : "assistant",
-            content: m.text,
-          })),
+          message: promptText,
+          operatingMode: modeId,
+          history: historyPayload,
+          sessionId,
         }),
       });
 
       const data = await res.json();
-
-      if (data.success) {
-        if (data.sessionId && !currentSessionId) {
-          setCurrentSessionId(data.sessionId);
-        }
-
-        // Update active mode if AI auto-detected a different one
-        if (data.detectedMode && data.operatingMode) {
-          const newMode = OPERATING_MODES[data.operatingMode.id];
-          if (newMode && newMode.id !== activeMode.id) {
-            setActiveMode(newMode);
-          }
-        }
-
-        const aiMsg: ChatMessage = {
-          sender: "ai",
-          modeId: data.operatingMode?.id || activeMode.id,
-          modeName: data.operatingMode?.name || activeMode.name,
-          text: data.response,
-          toolsUsed: data.toolsUsed,
-          pendingActions: data.pendingActions,
-          timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-        };
-        setMessages((prev) => [...prev, aiMsg]);
-        fetchSessions(); // Refresh session list
-      } else {
-        setMessages((prev) => [
-          ...prev,
-          {
-            sender: "ai",
-            modeId: activeMode.id,
-            modeName: activeMode.name,
-            text: data.error || "Something went wrong. Please try again.",
-            timestamp: "Just now",
-          },
-        ]);
+      if (!res.ok) {
+        setError(data.error || "Unable to complete request.");
+        setLoading(false);
+        return;
       }
-    } catch {
-      setMessages((prev) => [
-        ...prev,
-        {
-          sender: "ai",
-          modeId: activeMode.id,
-          modeName: activeMode.name,
-          text: "Connection error. Please check your network and try again.",
-          timestamp: "Just now",
-        },
-      ]);
+
+      const aiMsg: ChatMessage = {
+        id: `a_${Date.now()}`,
+        sender: "ai",
+        modeId: data.operatingMode?.id || modeId,
+        modeName: data.operatingMode?.name || "Axiora AI",
+        text: data.reply || "No response returned.",
+        toolsUsed: data.toolsUsed || [],
+        pendingActions: data.pendingActions || [],
+        timestamp: new Date().toISOString(),
+      };
+      setMessages((prev) => [...prev, aiMsg]);
+      if (aiMsg.toolsUsed && aiMsg.toolsUsed.length > 0) {
+        setSelectedSources(aiMsg.toolsUsed);
+      }
+    } catch (err: any) {
+      if (err?.name !== "AbortError") {
+        setError("Connection error communicating with Axiora AI.");
+      }
+    } finally {
+      setLoading(false);
+      abortRef.current = null;
     }
+  }
 
+  function handleStop() {
+    abortRef.current?.abort();
     setLoading(false);
-  }, [inputText, loading, activeMode, messages, currentSessionId]);
+  }
 
-  if (!mounted) return null;
+  function handleRegenerate() {
+    const lastUser = [...messages].reverse().find((m) => m.sender === "user");
+    if (!lastUser || loading) return;
+    setMessages((prev) => {
+      const idx = prev.findLastIndex((m) => m.sender === "user");
+      return idx >= 0 ? prev.slice(0, idx) : prev;
+    });
+    sendMessage(lastUser.text);
+  }
 
-  const ActiveIcon = modeIcons[activeMode.id] || SparklesIcon;
-  const allModes = Object.values(OPERATING_MODES);
-  const hasMessages = messages.length > 0;
+  const suggestedPrompts = isEmptyWorkspace
+    ? [
+        "What should I do first in this workspace?",
+        "Help me set up my first customer",
+        "Help me create my first invoice",
+        "Explain how AI approvals work",
+      ]
+    : [
+        "Summarize current revenue and open invoices",
+        "Which customers or tasks need attention today?",
+        "Check inventory levels and upcoming calendar events",
+        "Give me an executive overview of the workspace",
+      ];
+
+  const activeMode = OPERATING_MODES[modeId] || OPERATING_MODES.general;
+
+  const toggleConversationsSidebar = () => {
+    if (typeof window !== "undefined" && window.innerWidth <= 900) {
+      setMobileDrawerOpen((v) => !v);
+    } else {
+      setSidebarOpen((v) => !v);
+    }
+  };
 
   return (
-    <div className="ax-ai-page">
-      {/* TOP BAR — View Mode Toggle & History Drawer */}
-      <div className="ax-top-bar" style={{ justifyContent: "space-between" }}>
-        <div style={{ display: "flex", gap: "8px" }}>
+    <div
+      className={`ai-workspace-shell ${sidebarOpen ? "" : "sidebar-closed"} ${showSourcesPanel ? "sources-open" : ""} ${mobileDrawerOpen ? "mobile-drawer-open" : ""}`}
+    >
+      {/* Mobile Backdrop */}
+      <div
+        className="ai-conv-backdrop"
+        onClick={() => setMobileDrawerOpen(false)}
+        aria-hidden="true"
+      />
+
+      {/* Left Column: Toggleable Conversations Sidebar */}
+      <aside className="ai-conv-sidebar" aria-label="Conversation history">
+        <div style={{ padding: 12, borderBottom: "1px solid var(--color-surface-border)", display: "flex", gap: 8, alignItems: "center" }}>
           <button
-            onClick={() => setViewMode("chat")}
-            className={`ax-top-tab ${viewMode === "chat" ? "active" : ""}`}
+            type="button"
+            onClick={startNewChat}
+            className="btn btn-primary"
+            style={{ flex: 1, minHeight: 38, fontSize: "0.8125rem", padding: "0 10px" }}
           >
-            <SparklesIcon size={14} /> AI Assistant
+            <PlusIcon size={14} strokeWidth={1.5} />
+            New chat
           </button>
           <button
-            onClick={() => setViewMode("memory")}
-            className={`ax-top-tab ${viewMode === "memory" ? "active" : ""}`}
+            type="button"
+            onClick={() => {
+              setSidebarOpen(false);
+              setMobileDrawerOpen(false);
+            }}
+            aria-label="Close sidebar"
+            title="Close sidebar"
+            style={{
+              width: 34,
+              height: 38,
+              borderRadius: 6,
+              border: "1px solid var(--color-surface-border)",
+              background: "var(--color-surface)",
+              color: "var(--color-text-secondary)",
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              cursor: "pointer",
+              flexShrink: 0,
+            }}
           >
-            <ShieldIcon size={14} /> Memory Base ({memories.length})
-          </button>
-          <button
-            onClick={() => setShowHistoryDrawer(!showHistoryDrawer)}
-            className={`ax-top-tab ${showHistoryDrawer ? "active" : ""}`}
-          >
-            <ClockIcon size={14} /> Chat History ({sessions.length})
+            <XIcon size={14} strokeWidth={1.5} />
           </button>
         </div>
 
-        {viewMode === "chat" && (
-          <button
-            onClick={() => createNewSession()}
-            className="ax-top-tab"
-            style={{ background: "rgba(0, 191, 166, 0.15)", border: "1px solid rgba(0, 191, 166, 0.3)", color: "#00BFA6" }}
-          >
-            + New Chat
-          </button>
-        )}
-      </div>
+        <div style={{ flex: 1, overflowY: "auto", padding: 8 }}>
+          {sessions.length === 0 ? (
+            <p style={{ fontSize: "0.78rem", color: "var(--color-text-tertiary)", padding: 10 }}>
+              No saved conversations yet.
+            </p>
+          ) : (
+            sessions.map((s) => (
+              <div
+                key={s.id}
+                style={{
+                  padding: "8px 10px",
+                  borderRadius: 6,
+                  marginBottom: 4,
+                  background: activeSessionId === s.id ? "var(--color-surface)" : "transparent",
+                  border: activeSessionId === s.id ? "1px solid var(--color-surface-border)" : "1px solid transparent",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 6,
+                }}
+              >
+                {renamingId === s.id ? (
+                  <input
+                    value={renameText}
+                    onChange={(e) => setRenameText(e.target.value)}
+                    onBlur={() => renameSession(s.id)}
+                    onKeyDown={(e) => e.key === "Enter" && renameSession(s.id)}
+                    autoFocus
+                    style={{
+                      width: "100%",
+                      fontSize: "0.8rem",
+                      padding: "2px 6px",
+                      border: "1px solid var(--color-surface-border)",
+                      borderRadius: 4,
+                      background: "var(--color-bg-root)",
+                    }}
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => selectSession(s.id)}
+                    style={{
+                      flex: 1,
+                      textAlign: "left",
+                      fontSize: "0.8125rem",
+                      color: "var(--color-text-primary)",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                      cursor: "pointer",
+                    }}
+                  >
+                    {s.title}
+                  </button>
+                )}
 
-      {/* CHAT HISTORY DRAWER / MODAL */}
-      {showHistoryDrawer && (
-        <div className="axiora-modal-overlay">
-          <div className="axiora-modal-box" style={{ maxWidth: "540px" }}>
-            <div className="axiora-modal-header">
-              <h3>💬 Chat Conversations History</h3>
-              <button onClick={() => setShowHistoryDrawer(false)}>
-                <XIcon size={16} />
-              </button>
-            </div>
-            <div className="axiora-modal-body" style={{ maxHeight: "400px", overflowY: "auto" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
-                <span style={{ fontSize: "12px", color: "var(--color-text-tertiary)" }}>
-                  Saved sessions (capped at 30 to keep database lean)
-                </span>
-                <button
-                  className="btn btn-primary"
-                  onClick={() => createNewSession()}
-                  style={{ fontSize: "11px", padding: "4px 10px" }}
-                >
-                  + Start New Chat
-                </button>
+                <div style={{ display: "flex", gap: 4, flexShrink: 0 }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRenamingId(s.id);
+                      setRenameText(s.title);
+                    }}
+                    title="Rename"
+                    style={{ fontSize: "0.7rem", color: "var(--color-text-tertiary)", cursor: "pointer", padding: "2px 4px" }}
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => deleteSession(s.id)}
+                    title="Delete"
+                    style={{ fontSize: "0.7rem", color: "var(--color-danger-text)", cursor: "pointer", padding: "2px 4px" }}
+                  >
+                    Del
+                  </button>
+                </div>
               </div>
-
-              {sessionsLoading ? (
-                <div style={{ padding: "1rem", color: "var(--color-text-tertiary)" }}>Loading sessions…</div>
-              ) : sessions.length === 0 ? (
-                <div style={{ padding: "2rem", textAlign: "center", color: "var(--color-text-tertiary)", fontSize: "13px" }}>
-                  No previous conversations found. Start typing below to begin a new thread!
-                </div>
-              ) : (
-                <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                  {sessions.map((sess) => (
-                    <div
-                      key={sess.id}
-                      onClick={() => loadSession(sess.id)}
-                      style={{
-                        padding: "10px 14px",
-                        borderRadius: "10px",
-                        background: currentSessionId === sess.id ? "rgba(0, 191, 166, 0.12)" : "rgba(255, 255, 255, 0.03)",
-                        border: currentSessionId === sess.id ? "1px solid rgba(0, 191, 166, 0.4)" : "1px solid rgba(255, 255, 255, 0.06)",
-                        cursor: "pointer",
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                      }}
-                    >
-                      <div>
-                        <div style={{ fontSize: "13px", fontWeight: 600, color: "#f8fafc" }}>
-                          {sess.title}
-                        </div>
-                        <div style={{ fontSize: "11px", color: "#64748b", marginTop: "2px" }}>
-                          Mode: {sess.mode} · {sess.messageCount || 0} messages · {new Date(sess.updatedAt).toLocaleDateString()} {new Date(sess.updatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                        </div>
-                      </div>
-                      <button
-                        onClick={(e) => handleDeleteSession(sess.id, e)}
-                        style={{ background: "none", border: "none", color: "#64748b", cursor: "pointer", padding: "4px" }}
-                        title="Delete Session"
-                      >
-                        <XIcon size={14} />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
+            ))
+          )}
         </div>
-      )}
+      </aside>
 
-      {viewMode === "memory" ? (
-        /* ══════════════════════════════════════════
-           MEMORY VIEW
-           ══════════════════════════════════════════ */
-        <div className="dash-card">
-          <div className="dash-card-header" style={{ justifyContent: "space-between" }}>
-            <div>
-              <h2 className="dash-card-title">🧠 AI Memory & Knowledge Base</h2>
-              <p style={{ fontSize: "var(--text-xs)", color: "var(--color-text-tertiary)", marginTop: "2px" }}>
-                Persistent organizational memory — helps AI understand your business policies, rules, and preferences.
-              </p>
-            </div>
-            <button className="btn btn-primary" onClick={() => setShowAddMemoryModal(true)} style={{ fontSize: "var(--text-xs)" }}>
-              + Add Memory
+      {/* Center Column: Focused Conversation */}
+      <div style={{ display: "flex", flexDirection: "column", minWidth: 0, background: "var(--color-bg-root)" }}>
+        {/* Toolbar */}
+        <div className="ai-toolbar">
+          <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+            <button
+              type="button"
+              onClick={toggleConversationsSidebar}
+              aria-label="Toggle conversations sidebar"
+              title="Toggle conversations sidebar"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                width: 34,
+                height: 34,
+                border: "1px solid var(--color-surface-border)",
+                borderRadius: 6,
+                background: "var(--color-bg-root)",
+                color: "var(--color-text-primary)",
+                cursor: "pointer",
+                flexShrink: 0,
+              }}
+            >
+              <MenuIcon size={15} strokeWidth={1.5} />
+            </button>
+            <AxioraLogoIcon size={17} color="var(--color-brand-primary)" strokeWidth={1.8} />
+            <span style={{ fontSize: "0.875rem", fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+              {activeMode.name}
+            </span>
+          </div>
+
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <label htmlFor="ai-mode-select" style={{ fontSize: "0.75rem", color: "var(--color-text-tertiary)" }}>
+              Mode
+            </label>
+            <select
+              id="ai-mode-select"
+              value={modeId}
+              onChange={(e) => setModeId(e.target.value)}
+              style={{
+                padding: "5px 10px",
+                borderRadius: 6,
+                border: "1px solid var(--color-surface-border)",
+                background: "var(--color-bg-root)",
+                fontSize: "0.8125rem",
+                color: "var(--color-text-primary)",
+              }}
+            >
+              {AVAILABLE_MODES.map((id) => {
+                const m = OPERATING_MODES[id];
+                if (!m) return null;
+                return (
+                  <option key={id} value={id}>
+                    {m.name}
+                  </option>
+                );
+              })}
+            </select>
+
+            <button
+              type="button"
+              onClick={() => setShowSourcesPanel((v) => !v)}
+              className="btn btn-secondary"
+              style={{ minHeight: 32, padding: "0 10px", fontSize: "0.75rem" }}
+            >
+              Sources
             </button>
           </div>
+        </div>
 
-          <div className="dash-card-body">
-            {memoryLoading ? (
-              <div style={{ padding: "1rem", color: "var(--color-text-tertiary)" }}>Loading memories…</div>
-            ) : memories.length === 0 ? (
-              <div style={{ padding: "2rem", textAlign: "center", color: "var(--color-text-tertiary)" }}>
-                <p>No stored memories yet. Add business rules, policies, or preferences for the AI.</p>
-                <button className="btn btn-secondary" onClick={() => setShowAddMemoryModal(true)} style={{ marginTop: "1rem", fontSize: "var(--text-xs)" }}>
-                  Create First Memory Entry
-                </button>
+        {/* Scrollable Message Stream */}
+        <div
+          style={{ flex: 1, overflowY: "auto", padding: "28px 20px" }}
+          aria-live="polite"
+        >
+          <div style={{ maxWidth: 760, margin: "0 auto" }}>
+            {messages.length === 0 ? (
+              <div style={{ paddingTop: 28 }}>
+                <h2
+                  style={{
+                    fontFamily: "var(--font-serif), Georgia, serif",
+                    fontSize: "2.25rem",
+                    fontWeight: 400,
+                    letterSpacing: "-0.02em",
+                    marginBottom: 8,
+                  }}
+                >
+                  {user?.firstName ? `Hello, ${user.firstName}.` : "Axiora Assistant"}
+                </h2>
+                <p style={{ fontSize: "0.9375rem", color: "var(--color-text-secondary)", marginBottom: 28, maxWidth: "52ch" }}>
+                  Ask questions grounded in your workspace records, or request actions that queue for your approval.
+                </p>
+
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 10 }}>
+                  {suggestedPrompts.map((prompt) => (
+                    <button
+                      key={prompt}
+                      type="button"
+                      onClick={() => sendMessage(prompt)}
+                      style={{
+                        textAlign: "left",
+                        padding: "12px 14px",
+                        borderRadius: 8,
+                        border: "1px solid var(--color-surface-border)",
+                        background: "var(--color-surface)",
+                        color: "var(--color-text-primary)",
+                        fontSize: "0.84rem",
+                        cursor: "pointer",
+                        minHeight: 44,
+                      }}
+                    >
+                      {prompt}
+                    </button>
+                  ))}
+                </div>
               </div>
             ) : (
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: "1rem" }}>
-                {memories.map((mem) => (
-                  <div key={mem.id} className="ax-memory-card">
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.5rem" }}>
-                      <span
-                        className="ax-memory-scope"
+              <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
+                {messages.map((msg) =>
+                  msg.sender === "user" ? (
+                    <div
+                      key={msg.id}
+                      style={{
+                        alignSelf: "flex-end",
+                        maxWidth: "82%",
+                        background: "var(--color-bg-secondary)",
+                        border: "1px solid var(--color-surface-border)",
+                        borderRadius: 8,
+                        padding: "10px 14px",
+                        fontSize: "0.9rem",
+                        color: "var(--color-text-primary)",
+                      }}
+                    >
+                      {msg.text}
+                    </div>
+                  ) : (
+                    <div
+                      key={msg.id}
+                      style={{
+                        borderLeft: "2px solid var(--color-brand-primary)",
+                        paddingLeft: 16,
+                      }}
+                    >
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
+                        <span style={{ fontFamily: "var(--font-mono)", fontSize: "0.72rem", color: "var(--color-text-tertiary)" }}>
+                          {msg.modeName}
+                        </span>
+                        <div style={{ display: "flex", gap: 10 }}>
+                          <button
+                            type="button"
+                            onClick={() => navigator.clipboard?.writeText(msg.text)}
+                            style={{ fontSize: "0.75rem", color: "var(--color-text-tertiary)", cursor: "pointer" }}
+                          >
+                            Copy
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleRegenerate}
+                            style={{ fontSize: "0.75rem", color: "var(--color-text-tertiary)", cursor: "pointer" }}
+                          >
+                            Regenerate
+                          </button>
+                        </div>
+                      </div>
+
+                      <div
                         style={{
-                          background: mem.scope === "TENANT" ? "rgba(0, 191, 166, 0.15)" : mem.scope === "OPERATIONAL" ? "rgba(59, 130, 246, 0.15)" : "rgba(168, 85, 247, 0.15)",
-                          color: mem.scope === "TENANT" ? "var(--color-brand-primary)" : mem.scope === "OPERATIONAL" ? "#3b82f6" : "#a855f7",
+                          fontSize: "0.9375rem",
+                          lineHeight: 1.65,
+                          color: "var(--color-text-primary)",
+                          whiteSpace: "pre-wrap",
                         }}
                       >
-                        {mem.scope}
-                      </span>
-                      <button onClick={() => handleDeleteMemory(mem.id)} className="ax-memory-delete" title="Delete">
-                        <XIcon size={14} />
-                      </button>
-                    </div>
-                    <div className="ax-memory-key">{mem.key}</div>
-                    <div className="ax-memory-value">{mem.value}</div>
-                    <div className="ax-memory-date">Updated {new Date(mem.updatedAt).toLocaleDateString()}</div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      ) : (
-        /* ══════════════════════════════════════════
-           CHAT VIEW
-           ══════════════════════════════════════════ */
-        <>
-          {/* Welcome State (no messages) */}
-          {!hasMessages && (
-            <div className="ax-welcome">
-              <div className="ax-welcome-icon">
-                <SparklesIcon size={32} color="var(--color-brand-primary)" />
-              </div>
-              <h2 className="ax-welcome-title">
-                <span style={{ color: "var(--color-brand-primary)" }}>Axiora</span> AI
-              </h2>
-              <p className="ax-welcome-subtitle">
-                Unified intelligence for your business operations. Select a mode or ask anything to begin.
-              </p>
-
-              {/* Active Mode Indicator */}
-              <div className="ax-welcome-mode">
-                <ActiveIcon size={14} />
-                <span>{activeMode.name}</span>
-                <span className="ax-welcome-mode-role">{activeMode.role}</span>
-              </div>
-
-              {/* Suggested Prompts */}
-              <div className="ax-suggested-prompts">
-                {activeMode.suggestedPrompts.map((prompt, i) => (
-                  <button
-                    key={i}
-                    className="ax-prompt-pill"
-                    onClick={() => handleSendMessage(prompt)}
-                  >
-                    <SparklesIcon size={12} color="var(--color-brand-primary)" />
-                    <span>{prompt}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Chat Stream */}
-          {hasMessages && (
-            <div className="ax-chat-stream">
-              {messages.map((msg, i) => {
-                const MsgIcon = modeIcons[msg.modeId] || SparklesIcon;
-
-                return (
-                  <div key={i} className={`ax-chat-row ${msg.sender}`}>
-                    {msg.sender === "ai" && (
-                      <div className="ax-ai-avatar" style={{ background: `${OPERATING_MODES[msg.modeId]?.color || "#00BFA6"}20` }}>
-                        <MsgIcon size={14} color={OPERATING_MODES[msg.modeId]?.color || "#00BFA6"} />
+                        {msg.text}
                       </div>
-                    )}
 
-                    <div className={`ax-message ${msg.sender}`}>
-                      {msg.sender === "ai" && (
-                        <div className="ax-message-sender">
-                          <span>{msg.modeName}</span>
-                          {msg.modeId !== "general" && (
-                            <span className="ax-mode-badge" style={{ color: OPERATING_MODES[msg.modeId]?.color }}>
-                              {OPERATING_MODES[msg.modeId]?.role}
-                            </span>
-                          )}
-                        </div>
-                      )}
-
-                      {/* Tool indicators */}
                       {msg.toolsUsed && msg.toolsUsed.length > 0 && (
-                        <div className="ax-tools-strip">
-                          {msg.toolsUsed.map((t, j) => (
-                            <ToolIndicator key={j} toolName={t} />
-                          ))}
+                        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 10 }}>
+                          {Array.from(new Set(msg.toolsUsed)).map((t) => {
+                            const src = TOOL_SOURCE_MAP[t];
+                            if (!src) return null;
+                            return (
+                              <Link
+                                key={t}
+                                href={src.href}
+                                style={{
+                                  fontFamily: "var(--font-mono)",
+                                  fontSize: "0.72rem",
+                                  color: "var(--color-brand-primary)",
+                                  textDecoration: "underline",
+                                }}
+                              >
+                                Source: {src.label}
+                              </Link>
+                            );
+                          })}
                         </div>
                       )}
 
-                      {/* Message content with markdown */}
-                      <div className="ax-message-text">
-                        {msg.sender === "ai" ? renderMarkdown(msg.text) : <p>{msg.text}</p>}
-                      </div>
-
-                      {/* Pending action approval cards */}
-                      {msg.pendingActions && msg.pendingActions.map((action) => (
-                        <ActionCard
+                      {msg.pendingActions?.map((action) => (
+                        <ActionProposalCard
                           key={action.id}
                           action={action}
-                          onComplete={(success, message) => {
-                            // Optionally add a system message about the result
+                          onComplete={(_ok, resultMsg) => {
+                            setMessages((prev) => [
+                              ...prev,
+                              {
+                                id: `sys_${Date.now()}`,
+                                sender: "ai",
+                                modeId: "general",
+                                modeName: "System",
+                                text: resultMsg,
+                                timestamp: new Date().toISOString(),
+                              },
+                            ]);
                           }}
                         />
                       ))}
-
-                      <span className="ax-timestamp">{msg.timestamp}</span>
                     </div>
+                  )
+                )}
+
+                {loading && (
+                  <div style={{ borderLeft: "2px solid var(--color-surface-border)", paddingLeft: 16, fontSize: "0.875rem", color: "var(--color-text-tertiary)" }}>
+                    Querying workspace records...
                   </div>
-                );
-              })}
+                )}
 
-              {/* Typing indicator with dynamic step progress text */}
-              {loading && (
-                <div className="ax-chat-row ai">
-                  <div className="ax-ai-avatar" style={{ background: `${activeMode.color}20` }}>
-                    <ActiveIcon size={14} color={activeMode.color} />
-                  </div>
-                  <div className="ax-typing-indicator">
-                    <div className="ax-typing-dots">
-                      <span></span><span></span><span></span>
-                    </div>
-                    <span className="ax-typing-label">
-                      <strong>{activeMode.name}</strong> — {loadingStepText}
-                    </span>
-                  </div>
-                </div>
-              )}
-
-              <div ref={chatEndRef} />
-            </div>
-          )}
-
-          {/* Floating Input Bar */}
-          <div className={`ax-input-wrapper ${isInputFocused ? "focused" : ""}`}>
-            <form
-              className="ax-input-box"
-              onSubmit={(e) => { e.preventDefault(); handleSendMessage(); }}
-            >
-              {/* Mode Selector */}
-              <div className="ax-mode-selector-wrapper" ref={modeMenuRef}>
-                <button
-                  type="button"
-                  onClick={() => setShowModeMenu(!showModeMenu)}
-                  className="ax-mode-trigger"
-                  title="Switch Operating Mode"
-                >
-                  <ActiveIcon size={14} color={activeMode.color} />
-                  <span className="ax-mode-label">{activeMode.name}</span>
-                  <ChevronDownIcon size={12} />
-                </button>
-
-                {showModeMenu && (
-                  <div className="ax-mode-dropdown">
-                    <div className="ax-mode-dropdown-header">
-                      <span>Operating Mode</span>
-                      <button type="button" onClick={() => setShowModeMenu(false)}>
-                        <XIcon size={14} />
-                      </button>
-                    </div>
-                    <div className="ax-mode-dropdown-list">
-                      {allModes.map((mode) => {
-                        const Icon = modeIcons[mode.id] || SparklesIcon;
-                        const isActive = activeMode.id === mode.id;
-                        return (
-                          <button
-                            key={mode.id}
-                            type="button"
-                            onClick={() => { setActiveMode(mode); setShowModeMenu(false); }}
-                            className={`ax-mode-item ${isActive ? "active" : ""}`}
-                          >
-                            <Icon size={16} color={isActive ? mode.color : "var(--color-text-tertiary)"} />
-                            <div className="ax-mode-item-text">
-                              <div className="ax-mode-item-name">{mode.name}</div>
-                              <div className="ax-mode-item-role">{mode.role}</div>
-                            </div>
-                            {isActive && <CheckCircleIcon size={14} color={mode.color} />}
-                          </button>
-                        );
-                      })}
-                    </div>
+                {error && (
+                  <div
+                    role="alert"
+                    style={{
+                      padding: "10px 14px",
+                      borderRadius: 6,
+                      background: "var(--color-danger-subtle)",
+                      color: "var(--color-danger-text)",
+                      fontSize: "0.8125rem",
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                    }}
+                  >
+                    <span>{error}</span>
+                    <button
+                      type="button"
+                      onClick={handleRegenerate}
+                      style={{ fontWeight: 600, textDecoration: "underline", cursor: "pointer" }}
+                    >
+                      Retry
+                    </button>
                   </div>
                 )}
               </div>
-
-              {/* Text Input */}
-              <textarea
-                ref={textareaRef}
-                rows={1}
-                value={inputText}
-                onChange={(e) => setInputText(e.target.value)}
-                onFocus={() => setIsInputFocused(true)}
-                onBlur={() => setIsInputFocused(false)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
-                    e.preventDefault();
-                    handleSendMessage();
-                  }
-                }}
-                placeholder={`Ask Axiora AI anything…`}
-                className="ax-input-textarea"
-              />
-
-              {/* Send Button */}
-              <button
-                type="submit"
-                disabled={loading || !inputText.trim()}
-                className="ax-send-btn"
-              >
-                <SendIcon size={16} />
-              </button>
-            </form>
-
-            {!isInputFocused && (
-              <div className="ax-disclaimer">
-                Axiora AI executes real business operations on live data. Write actions require your approval.
-              </div>
             )}
-          </div>
-        </>
-      )}
-
-      {/* Memory Modal */}
-      {showAddMemoryModal && (
-        <div className="axiora-modal-overlay">
-          <div className="axiora-modal-box">
-            <div className="axiora-modal-header">
-              <h3>Add AI Memory</h3>
-              <button onClick={() => setShowAddMemoryModal(false)}>
-                <XIcon size={16} />
-              </button>
-            </div>
-            <form onSubmit={handleAddMemory} className="axiora-modal-body">
-              <div className="form-group">
-                <label>Memory Key (Topic / Title)</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. refund_policy or vip_discount_rate"
-                  value={newMemKey}
-                  onChange={(e) => setNewMemKey(e.target.value)}
-                  className="input-field"
-                />
-              </div>
-
-              <div className="form-group" style={{ marginTop: "1rem" }}>
-                <label style={{ display: "block", marginBottom: 4 }}>Memory Scope</label>
-                <AxioraSelect
-                  options={[
-                    { value: "TENANT", label: "TENANT", sublabel: "Shared Organization Knowledge" },
-                    { value: "OPERATIONAL", label: "OPERATIONAL", sublabel: "Workflow & Event History" },
-                    { value: "SESSION", label: "SESSION", sublabel: "Temporary Context" },
-                  ]}
-                  value={newMemScope}
-                  onChange={(val) => setNewMemScope(val as any)}
-                  placeholder="Select Scope..."
-                />
-              </div>
-
-              <div className="form-group" style={{ marginTop: "1rem" }}>
-                <label>Memory Value / Content</label>
-                <textarea
-                  required
-                  rows={3}
-                  placeholder="e.g. Customers qualify for 10% discount if invoice total exceeds $10,000."
-                  value={newMemValue}
-                  onChange={(e) => setNewMemValue(e.target.value)}
-                  className="input-field"
-                  style={{ width: "100%", padding: "0.5rem" }}
-                />
-              </div>
-
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.5rem", marginTop: "1.5rem" }}>
-                <button type="button" className="btn btn-secondary" onClick={() => setShowAddMemoryModal(false)}>
-                  Cancel
-                </button>
-                <button type="submit" disabled={savingMemory || !newMemKey.trim() || !newMemValue.trim()} className="btn btn-primary">
-                  {savingMemory ? "Saving..." : "Save Memory"}
-                </button>
-              </div>
-            </form>
+            <div ref={endRef} />
           </div>
         </div>
-      )}
 
-      {/* Mobile Bottom Navigation */}
-      <div className={`axiora-mobile-bottom-tabs ${isInputFocused ? "keyboard-focused-hide" : ""}`}>
-        <button onClick={() => setViewMode("chat")} className={`axiora-bottom-tab ${viewMode === "chat" ? "active" : ""}`}>
-          <SparklesIcon size={18} color={viewMode === "chat" ? "var(--color-brand-primary)" : "var(--color-text-tertiary)"} />
-          <span>AI Assistant</span>
-        </button>
-        <button onClick={() => setViewMode("memory")} className={`axiora-bottom-tab ${viewMode === "memory" ? "active" : ""}`}>
-          <ShieldIcon size={18} color={viewMode === "memory" ? "var(--color-brand-primary)" : "var(--color-text-tertiary)"} />
-          <span>Memory</span>
-        </button>
-        <button className="axiora-bottom-tab">
-          <ClockIcon size={18} color="var(--color-text-tertiary)" />
-          <span>History</span>
-        </button>
-        <button className="axiora-bottom-tab">
-          <SettingsIcon size={18} color="var(--color-text-tertiary)" />
-          <span>Settings</span>
-        </button>
+        {/* Fixed Bottom Composer */}
+        <div
+          style={{
+            borderTop: "1px solid var(--color-surface-border)",
+            background: "var(--color-surface)",
+            padding: "12px 20px",
+          }}
+        >
+          <div style={{ maxWidth: 760, margin: "0 auto", display: "flex", gap: 10, alignItems: "flex-end" }}>
+            <textarea
+              ref={textareaRef}
+              rows={1}
+              value={input}
+              onChange={(e) => {
+                setInput(e.target.value);
+                e.target.style.height = "auto";
+                e.target.style.height = `${Math.min(e.target.scrollHeight, 140)}px`;
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  sendMessage();
+                }
+              }}
+              placeholder="Ask about customers, invoices, projects, or propose an action..."
+              aria-label="Message Axiora Assistant"
+              style={{
+                flex: 1,
+                minHeight: 44,
+                maxHeight: 140,
+                padding: "10px 12px",
+                borderRadius: 6,
+                border: "1px solid var(--color-surface-border)",
+                background: "var(--color-bg-root)",
+                color: "var(--color-text-primary)",
+                fontSize: "0.9rem",
+                resize: "none",
+              }}
+            />
+
+            {loading ? (
+              <button
+                type="button"
+                onClick={handleStop}
+                className="btn btn-secondary"
+                style={{ minHeight: 44, padding: "0 16px" }}
+              >
+                Stop
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => sendMessage()}
+                disabled={!input.trim()}
+                className="btn btn-primary"
+                style={{ minHeight: 44, padding: "0 16px", opacity: input.trim() ? 1 : 0.5 }}
+              >
+                <SendIcon size={15} strokeWidth={1.5} />
+                Send
+              </button>
+            )}
+          </div>
+        </div>
       </div>
+
+      {/* Optional Right Panel: Data Sources */}
+      {showSourcesPanel && (
+        <aside className="ai-sources-panel" aria-label="Data sources">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+            <div style={{ fontFamily: "var(--font-mono)", fontSize: "0.72rem", color: "var(--color-text-tertiary)" }}>
+              DATA SOURCES
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowSourcesPanel(false)}
+              aria-label="Close sources panel"
+              style={{ color: "var(--color-text-tertiary)", cursor: "pointer", padding: 2 }}
+            >
+              <XIcon size={14} strokeWidth={1.5} />
+            </button>
+          </div>
+          {selectedSources.length === 0 ? (
+            <p style={{ fontSize: "0.8rem", color: "var(--color-text-tertiary)" }}>
+              When the assistant queries workspace modules, linked records appear here.
+            </p>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              {Array.from(new Set(selectedSources)).map((tool) => {
+                const src = TOOL_SOURCE_MAP[tool];
+                if (!src) return null;
+                return (
+                  <Link
+                    key={tool}
+                    href={src.href}
+                    style={{
+                      padding: "10px 12px",
+                      borderRadius: 6,
+                      border: "1px solid var(--color-surface-border)",
+                      background: "var(--color-surface)",
+                      textDecoration: "none",
+                      color: "var(--color-text-primary)",
+                      fontSize: "0.8125rem",
+                    }}
+                  >
+                    <div style={{ fontWeight: 500 }}>{src.label}</div>
+                    <div style={{ fontFamily: "var(--font-mono)", fontSize: "0.7rem", color: "var(--color-text-tertiary)" }}>
+                      {tool}
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </aside>
+      )}
     </div>
   );
 }

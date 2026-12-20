@@ -1,21 +1,13 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import eventBus from "@/lib/events/bus";
-
-async function getOrgId(): Promise<string | null> {
-  try {
-    const session = await auth();
-    if (session?.user?.orgId) return session.user.orgId;
-  } catch {}
-  const org = await prisma.organization.findFirst();
-  return org?.id ?? null;
-}
+import { getTenantSession, unauthorizedResponse, hasMinRole, forbiddenResponse } from "@/lib/tenant";
 
 export async function GET() {
   try {
-    const orgId = await getOrgId();
-    if (!orgId) return NextResponse.json({ success: true, employees: [] });
+    const tenant = await getTenantSession();
+    if (!tenant) return unauthorizedResponse();
+    const orgId = tenant.orgId;
 
     const employees = await prisma.employee.findMany({
       where: { orgId },
@@ -31,8 +23,12 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
-    const orgId = await getOrgId();
-    if (!orgId) return NextResponse.json({ success: false, error: "Organization not found" }, { status: 400 });
+    const tenant = await getTenantSession();
+    if (!tenant) return unauthorizedResponse();
+    if (!hasMinRole(tenant.role, "ADMIN")) {
+      return forbiddenResponse("Adding staff requires Admin or Owner role.");
+    }
+    const orgId = tenant.orgId;
 
     const body = await req.json();
     const { firstName, lastName, email, phone, department, jobTitle, salary } = body;

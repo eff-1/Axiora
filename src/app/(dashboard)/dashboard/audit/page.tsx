@@ -38,42 +38,11 @@ export default function AuditPage() {
       const data = await res.json();
       if (data.success && Array.isArray(data.logs)) {
         setLogs(data.logs);
+      } else {
+        setLogs([]);
       }
     } catch {
-      // Fallback sample audit logs if database logs are empty
-      const sampleLogs: AuditLogItem[] = [
-        {
-          id: "audit-1",
-          action: "EVENT_BUS_EMIT",
-          entity: "EventBus",
-          entityId: "evt_inv_101",
-          actorEmail: "system@axiora.ai",
-          ipAddress: "127.0.0.1",
-          details: "Dispatched event `invoice.paid` for $8,500.00 statement.",
-          createdAt: new Date().toISOString(),
-        },
-        {
-          id: "audit-2",
-          action: "USER_ONBOARD",
-          entity: "Employee",
-          entityId: "emp_902",
-          actorEmail: "admin@haftech.com",
-          ipAddress: "192.168.1.37",
-          details: "Onboarded staff member Sarah Jenkins (Role: ADMIN).",
-          createdAt: new Date(Date.now() - 3600000).toISOString(),
-        },
-        {
-          id: "audit-3",
-          action: "AI_TOOL_EXECUTE",
-          entity: "AIMemory",
-          entityId: "mem_303",
-          actorEmail: "executive.ai@axiora.ai",
-          ipAddress: "10.37.117.17",
-          details: "Executed tool `generate_bi_analytics` and logged operational state.",
-          createdAt: new Date(Date.now() - 7200000).toISOString(),
-        },
-      ];
-      setLogs(sampleLogs);
+      setLogs([]);
     } finally {
       setLoading(false);
     }

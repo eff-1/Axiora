@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import { getTenantSession, unauthorizedResponse } from "@/lib/tenant";
 
 /**
  * Workflow Automation API
@@ -10,15 +10,11 @@ import prisma from "@/lib/prisma";
  * DELETE /api/workflows?id=... — Delete a workflow
  */
 
-export async function GET(req: Request) {
+export async function GET() {
   try {
-    const session = await auth().catch(() => null);
-    const org = await prisma.organization.findFirst();
-    const orgId = session?.user?.orgId || org?.id || "";
-
-    if (!orgId) {
-      return NextResponse.json({ success: false, error: "Organization not found." }, { status: 400 });
-    }
+    const tenant = await getTenantSession();
+    if (!tenant) return unauthorizedResponse();
+    const orgId = tenant.orgId;
 
     const [workflows, logs] = await Promise.all([
       prisma.workflow.findMany({
@@ -78,6 +74,9 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
+    const tenant = await getTenantSession();
+    if (!tenant) return unauthorizedResponse();
+    const orgId = tenant.orgId;
     const { name, description, triggerEvent, actionType, actionConfig } = await req.json();
 
     if (!name || !triggerEvent || !actionType) {
@@ -85,14 +84,6 @@ export async function POST(req: Request) {
         { success: false, error: "Workflow name, trigger event, and action type are required." },
         { status: 400 }
       );
-    }
-
-    const session = await auth().catch(() => null);
-    const org = await prisma.organization.findFirst();
-    const orgId = session?.user?.orgId || org?.id || "";
-
-    if (!orgId) {
-      return NextResponse.json({ success: false, error: "Organization not found." }, { status: 400 });
     }
 
     const workflow = await prisma.workflow.create({
@@ -116,18 +107,13 @@ export async function POST(req: Request) {
 
 export async function PUT(req: Request) {
   try {
+    const tenant = await getTenantSession();
+    if (!tenant) return unauthorizedResponse();
+    const orgId = tenant.orgId;
     const { id, status, name, description, triggerEvent, actionType, actionConfig } = await req.json();
 
     if (!id) {
       return NextResponse.json({ success: false, error: "Workflow ID is required." }, { status: 400 });
-    }
-
-    const session = await auth().catch(() => null);
-    const org = await prisma.organization.findFirst();
-    const orgId = session?.user?.orgId || org?.id || "";
-
-    if (!orgId) {
-      return NextResponse.json({ success: false, error: "Organization not found." }, { status: 400 });
     }
 
     const updated = await prisma.workflow.updateMany({
@@ -153,19 +139,14 @@ export async function PUT(req: Request) {
 
 export async function DELETE(req: Request) {
   try {
+    const tenant = await getTenantSession();
+    if (!tenant) return unauthorizedResponse();
+    const orgId = tenant.orgId;
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
 
     if (!id) {
       return NextResponse.json({ success: false, error: "Workflow ID is required." }, { status: 400 });
-    }
-
-    const session = await auth().catch(() => null);
-    const org = await prisma.organization.findFirst();
-    const orgId = session?.user?.orgId || org?.id || "";
-
-    if (!orgId) {
-      return NextResponse.json({ success: false, error: "Organization not found." }, { status: 400 });
     }
 
     await prisma.workflow.deleteMany({

@@ -1,22 +1,12 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { auth } from "@/lib/auth";
-import { getCachedOrgId, getCachedUserId } from "@/lib/cache";
+import { getTenantSession, unauthorizedResponse } from "@/lib/tenant";
 
 export async function GET() {
   try {
-    let session = null;
-    try {
-      session = await auth();
-    } catch {
-      // Dev mode fallback
-    }
-
-    const orgId = await getCachedOrgId(session?.user?.orgId);
-
-    if (!orgId) {
-      return NextResponse.json({ success: true, tasks: [] });
-    }
+    const tenant = await getTenantSession();
+    if (!tenant) return unauthorizedResponse();
+    const orgId = tenant.orgId;
 
     const tasks = await prisma.task.findMany({
       where: {
@@ -38,18 +28,9 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
-    let session = null;
-    try {
-      session = await auth();
-    } catch {
-      // Dev mode fallback
-    }
-
-    const orgId = await getCachedOrgId(session?.user?.orgId);
-
-    if (!orgId) {
-      return NextResponse.json({ success: false, error: "Organization not found" }, { status: 400 });
-    }
+    const tenant = await getTenantSession();
+    if (!tenant) return unauthorizedResponse();
+    const orgId = tenant.orgId;
 
     const body = await req.json();
     let { title, description, projectId, assigneeId, priority, dueDate } = body;
@@ -58,13 +39,10 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: "Task title is required" }, { status: 400 });
     }
 
-    // Parallelize Project & User lookups
-    const [targetProject, defaultUserId] = await Promise.all([
-      projectId
-        ? prisma.project.findFirst({ where: { id: projectId } })
-        : prisma.project.findFirst({ where: { orgId } }),
-      getCachedUserId(orgId, session?.user?.id),
-    ]);
+    const defaultUserId = tenant.userId;
+    const targetProject = projectId
+      ? await prisma.project.findFirst({ where: { id: projectId, orgId } })
+      : await prisma.project.findFirst({ where: { orgId } });
 
     let finalProject = targetProject;
     if (!finalProject) {

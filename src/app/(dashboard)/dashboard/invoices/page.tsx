@@ -42,10 +42,10 @@ export default function InvoicesPage() {
         onSuccess: (data) => {
           setShowAddModal(false);
           setFormData({ customerId: customers[0]?.id || "", amount: "", dueDate: "", notes: "" });
-          setLog(`✨ Invoice #${data.invoice?.invoiceNumber || "created"} issued. Event \`invoice.created\` emitted.`);
+          setLog(`Invoice #${data.invoice?.invoiceNumber || "created"} issued. Event invoice.created emitted.`);
         },
         onError: (err: any) => {
-          setLog(`❌ ${err.message || "Failed to create invoice"}`);
+          setLog(`Error: ${err.message || "Failed to create invoice"}`);
         },
       }
     );
@@ -64,11 +64,11 @@ export default function InvoicesPage() {
       if (data.success) {
         queryClient.invalidateQueries({ queryKey: ["invoices"] });
         queryClient.invalidateQueries({ queryKey: ["customers"] });
-        setLog(`✅ Payment recorded for Invoice #${data.invoice?.invoiceNumber}. Email receipt sent & LTV updated.`);
+        setLog(`Payment recorded for Invoice #${data.invoice?.invoiceNumber}. Email receipt sent & LTV updated.`);
       }
     } catch (err) {
       console.error("Record payment error:", err);
-      setLog("❌ Connection error recording payment.");
+      setLog("Connection error recording payment.");
     } finally {
       setPayingId(null);
     }
@@ -87,11 +87,11 @@ export default function InvoicesPage() {
       if (data.success && data.stripeCheckout?.url) {
         window.location.href = data.stripeCheckout.url;
       } else {
-        setLog(`⚠️ Stripe payment checkout: ${data.error || "Unable to open session"}`);
+        setLog(`Stripe payment checkout: ${data.error || "Unable to open session"}`);
       }
     } catch (err) {
       console.error("Stripe Checkout Error:", err);
-      setLog("❌ Connection error initiating Stripe Checkout.");
+      setLog("Connection error initiating Stripe Checkout.");
     } finally {
       setStripePayingId(null);
     }

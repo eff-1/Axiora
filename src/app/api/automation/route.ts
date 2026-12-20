@@ -1,21 +1,13 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { auth } from "@/lib/auth";
 import eventBus from "@/lib/events/bus";
+import { getTenantSession, unauthorizedResponse, canWriteWorkspace, forbiddenResponse } from "@/lib/tenant";
 
 export async function GET() {
   try {
-    const session = await auth();
-    let orgId = session?.user?.orgId;
-
-    if (!orgId) {
-      const defaultOrg = await prisma.organization.findFirst();
-      orgId = defaultOrg?.id;
-    }
-
-    if (!orgId) {
-      return NextResponse.json({ success: true, workflows: [] });
-    }
+    const tenant = await getTenantSession();
+    if (!tenant) return unauthorizedResponse();
+    const orgId = tenant.orgId;
 
     const workflows = await prisma.workflow.findMany({
       where: { orgId },
@@ -31,17 +23,10 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
-    const session = await auth();
-    let orgId = session?.user?.orgId;
-
-    if (!orgId) {
-      const defaultOrg = await prisma.organization.findFirst();
-      orgId = defaultOrg?.id;
-    }
-
-    if (!orgId) {
-      return NextResponse.json({ success: false, error: "Organization not found" }, { status: 400 });
-    }
+    const tenant = await getTenantSession();
+    if (!tenant) return unauthorizedResponse();
+    if (!canWriteWorkspace(tenant.role)) return forbiddenResponse();
+    const orgId = tenant.orgId;
 
     const body = await req.json();
     const { name, trigger, actions } = body;

@@ -1,6 +1,6 @@
 # Axiora — AI-Native Business Operating System
 
-Axiora is an AI-native Business Operating System developed by HafTech. It replaces fragmented business software by unifying core operations—CRM, Invoicing, HR, Projects, Inventory, Support, and Automation—into a single intelligent platform.
+Axiora is an AI-native Business Operating System designed to unify customers, finances, HR, projects, inventory, support, and automation in one workspace. It replaces fragmented business software by unifying core operations—CRM, Invoicing, HR, Projects, Inventory, Support, and Automation—into a single intelligent platform.
 
 Unlike standard chatbots or isolated dashboards, Axiora embeds intelligence directly into daily workflows. The platform operates on live organizational data to provide executive insights, automate routine processes, and execute verified operational actions.
 
@@ -68,7 +68,7 @@ An event-driven execution system connected to an internal EventBus. Business eve
 
 1. Clone the repository:
    ```bash
-   git clone https://github.com/HafTech/Axiora.git
+   git clone https://github.com/axiora-app/axiora.git
    cd Axiora
    ```
 
@@ -104,4 +104,4 @@ An event-driven execution system connected to an internal EventBus. Business eve
 
 ## License
 
-Copyright HafTech. All rights reserved.
+Copyright Axiora. All rights reserved.

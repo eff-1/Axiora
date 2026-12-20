@@ -1,17 +1,7 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { eventBus } from "@/lib/events/bus";
-
-// Helper — resolve orgId from session or fallback
-async function getOrgId(): Promise<string | null> {
-  try {
-    const session = await auth();
-    if (session?.user?.orgId) return session.user.orgId;
-  } catch {}
-  const org = await prisma.organization.findFirst();
-  return org?.id ?? null;
-}
+import { getTenantSession, unauthorizedResponse } from "@/lib/tenant";
 
 function deriveStatus(stock: number, reorderLevel: number) {
   if (stock <= 0) return "OUT_OF_STOCK" as const;
@@ -21,8 +11,9 @@ function deriveStatus(stock: number, reorderLevel: number) {
 
 export async function GET(req: Request) {
   try {
-    const orgId = await getOrgId();
-    if (!orgId) return NextResponse.json({ success: false, error: "Organization not found" }, { status: 400 });
+    const tenant = await getTenantSession();
+    if (!tenant) return unauthorizedResponse();
+    const orgId = tenant.orgId;
 
     const { searchParams } = new URL(req.url);
     const search = searchParams.get("search") ?? "";
@@ -46,8 +37,9 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const orgId = await getOrgId();
-    if (!orgId) return NextResponse.json({ success: false, error: "Organization not found" }, { status: 400 });
+    const tenant = await getTenantSession();
+    if (!tenant) return unauthorizedResponse();
+    const orgId = tenant.orgId;
 
     const body = await req.json();
     const { name, sku, category, stock, reorderLevel, unitPrice, supplier, description } = body;

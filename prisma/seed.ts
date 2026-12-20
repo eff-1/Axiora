@@ -9,7 +9,11 @@ const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });
 
 async function main() {
-  console.log("Seeding Axiora database...");
+  if (process.env.NODE_ENV === "production" || process.env.ALLOW_DEMO_SEED !== "true") {
+    console.log("Demo seed skipped. Set ALLOW_DEMO_SEED=true in non-production to load demo data.");
+    return;
+  }
+  console.log("Seeding Axiora demo workspace...");
 
   // Clean existing data
   await prisma.auditLog.deleteMany();
@@ -24,25 +28,25 @@ async function main() {
   await prisma.user.deleteMany();
   await prisma.organization.deleteMany();
 
-  // Create Organization
+  // Create Demo Organization
   const org = await prisma.organization.create({
     data: {
-      name: "HafTech",
-      industry: "AI & Software Systems",
-      domain: "haftech.com",
-      timezone: "Africa/Lagos",
+      name: "Northstar Demo Workspace",
+      industry: "Operations & Services",
+      domain: "example.com",
+      timezone: "UTC",
       currency: "USD",
     },
   });
 
   // Create Demo User
-  const passwordHash = await hash("password123", 12);
+  const passwordHash = await hash("demo-password-123", 12);
   const user = await prisma.user.create({
     data: {
-      email: "ariyo@haftech.com",
+      email: "demo@example.com",
       passwordHash,
-      firstName: "Ariyo",
-      lastName: "Hafiz",
+      firstName: "Alex",
+      lastName: "Morgan",
       role: "OWNER",
       orgId: org.id,
     },
@@ -301,7 +305,7 @@ async function main() {
     prisma.message.create({
       data: {
         conversationId: conversations[0].id,
-        content: "Hi Ariyo, I've reviewed the documents and we are ready to proceed with the execution phase.",
+        content: "Hi Alex, I've reviewed the documents and we are ready to proceed with the execution phase.",
         isInbound: true,
       },
     }),
@@ -359,7 +363,7 @@ async function main() {
         provider: "WhatsApp",
         category: "Communication",
         status: "CONNECTED",
-        webhookUrl: "https://api.haftech.com/webhooks/whatsapp",
+        webhookUrl: "https://example.com/webhooks/whatsapp",
       },
     }),
     prisma.integration.create({
@@ -368,7 +372,7 @@ async function main() {
         provider: "Stripe",
         category: "Payments",
         status: "CONNECTED",
-        apiKey: "sk_live_haftech_stripe_2026",
+        apiKey: "sk_test_demo_placeholder",
       },
     }),
     prisma.integration.create({
@@ -404,7 +408,7 @@ async function main() {
       userId: user.id,
       action: "DATABASE_SEEDED",
       resource: "System",
-      details: "Initial seed data loaded for HafTech organization including AI Memory and Integrations.",
+      details: "Initial demo seed data loaded for Northstar Demo Workspace including AI Memory and Integrations.",
     },
   });
 

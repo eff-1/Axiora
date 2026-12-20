@@ -1,26 +1,12 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { auth } from "@/lib/auth";
+import { getTenantSession, unauthorizedResponse, hasMinRole, forbiddenResponse } from "@/lib/tenant";
 
 export async function GET() {
   try {
-    let session = null;
-    try {
-      session = await auth();
-    } catch {
-      // Dev mode fallback
-    }
-
-    let orgId = session?.user?.orgId;
-
-    if (!orgId) {
-      const defaultOrg = await prisma.organization.findFirst();
-      orgId = defaultOrg?.id;
-    }
-
-    if (!orgId) {
-      return NextResponse.json({ success: true, integrations: [] });
-    }
+    const tenant = await getTenantSession();
+    if (!tenant) return unauthorizedResponse();
+    const orgId = tenant.orgId;
 
     const integrations = await prisma.integration.findMany({
       where: { orgId },
@@ -36,23 +22,12 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
-    let session = null;
-    try {
-      session = await auth();
-    } catch {
-      // Dev mode fallback
+    const tenant = await getTenantSession();
+    if (!tenant) return unauthorizedResponse();
+    if (!hasMinRole(tenant.role, "ADMIN")) {
+      return forbiddenResponse("Managing integrations requires Admin or Owner role.");
     }
-
-    let orgId = session?.user?.orgId;
-
-    if (!orgId) {
-      const defaultOrg = await prisma.organization.findFirst();
-      orgId = defaultOrg?.id;
-    }
-
-    if (!orgId) {
-      return NextResponse.json({ success: false, error: "Organization not found" }, { status: 400 });
-    }
+    const orgId = tenant.orgId;
 
     const body = await req.json();
     const { provider, category, status, apiKey, webhookUrl } = body;

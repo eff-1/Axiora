@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import Link from "next/link";
+import { useSession } from "next-auth/react";
 import {
   AxioraLogoIcon,
   DashboardIcon,
@@ -17,15 +18,15 @@ import {
   SettingsIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
-  XIcon
+  XIcon,
 } from "@/components/ui/icons";
 
 const navSections = [
   {
-    label: "Main",
+    label: "Workspace",
     items: [
-      { name: "Dashboard", href: "/dashboard", icon: DashboardIcon, badge: null },
-      { name: "AI Assistant", href: "/dashboard/ai", icon: SparklesIcon, badge: null },
+      { name: "Overview", href: "/dashboard", icon: DashboardIcon, badge: null },
+      { name: "AI Assistant", href: "/dashboard/ai", icon: AxioraLogoIcon, badge: null },
     ],
   },
   {
@@ -35,26 +36,31 @@ const navSections = [
       { name: "Calendar", href: "/dashboard/calendar", icon: CalendarIcon, badge: null },
       { name: "Invoices", href: "/dashboard/invoices", icon: FileTextIcon, badge: null },
       { name: "HR & Staff", href: "/dashboard/hr", icon: UsersIcon, badge: null },
-      { name: "Inbox", href: "/dashboard/inbox", icon: InboxIcon, badge: "3" },
+      { name: "Inbox", href: "/dashboard/inbox", icon: InboxIcon, badge: null },
     ],
   },
   {
     label: "Operations",
     items: [
-      { name: "Workflows", href: "/dashboard/workflows", icon: ZapIcon, badge: "NEW" },
-      { name: "Automation", href: "/dashboard/automation", icon: ZapIcon, badge: null },
-      { name: "Analytics", href: "/dashboard/analytics", icon: BarChartIcon, badge: null },
       { name: "Projects", href: "/dashboard/projects", icon: FolderKanbanIcon, badge: null },
       { name: "Tasks", href: "/dashboard/tasks", icon: ClipboardListIcon, badge: null },
+      { name: "Workflows", href: "/dashboard/workflows", icon: ZapIcon, badge: null },
+      { name: "Automation", href: "/dashboard/automation", icon: ZapIcon, badge: null },
       { name: "Inventory", href: "/dashboard/inventory", icon: FolderKanbanIcon, badge: null },
     ],
   },
   {
-    label: "System",
+    label: "Intelligence",
+    items: [
+      { name: "Analytics", href: "/dashboard/analytics", icon: BarChartIcon, badge: null },
+      { name: "Audit Logs", href: "/dashboard/audit", icon: ClipboardListIcon, badge: null },
+    ],
+  },
+  {
+    label: "Administration",
     items: [
       { name: "Integrations", href: "/dashboard/integrations", icon: ZapIcon, badge: null },
       { name: "Settings", href: "/dashboard/settings", icon: SettingsIcon, badge: null },
-      { name: "Audit Logs", href: "/dashboard/audit", icon: ClipboardListIcon, badge: null },
     ],
   },
 ];
@@ -68,16 +74,26 @@ interface SidebarProps {
 
 export default function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: SidebarProps) {
   const pathname = usePathname();
+  const { data: session } = useSession();
+  const orgName = (session?.user as { orgName?: string } | undefined)?.orgName || "Workspace";
 
   return (
     <aside className={`sidebar ${collapsed ? "collapsed" : ""} ${mobileOpen ? "mobile-open" : ""}`}>
       <div className="sidebar-header">
-        <div className="sidebar-logo">
-          <AxioraLogoIcon size={20} color="#020617" />
-        </div>
-        <span className="sidebar-brand">Axiora</span>
+        <Link href="/dashboard" style={{ display: "flex", alignItems: "center", gap: "var(--space-3)", color: "inherit", textDecoration: "none", minWidth: 0 }}>
+          <div className="sidebar-logo" style={{ background: "transparent", border: "1px solid var(--color-surface-border)", borderRadius: 6 }}>
+            <AxioraLogoIcon size={18} color="var(--color-brand-primary)" strokeWidth={1.8} />
+          </div>
+          <div style={{ minWidth: 0 }}>
+            <span className="sidebar-brand" style={{ display: "block", lineHeight: 1.1, fontFamily: "var(--font-serif), Georgia, serif", fontWeight: 400 }}>Axiora</span>
+            {!collapsed && (
+              <span style={{ fontSize: "0.7rem", color: "var(--color-text-tertiary)", display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {orgName}
+              </span>
+            )}
+          </div>
+        </Link>
 
-        {/* Mobile close button */}
         {onMobileClose && (
           <button
             className="sidebar-mobile-close"
@@ -89,7 +105,7 @@ export default function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose
         )}
       </div>
 
-      <nav className="sidebar-nav">
+      <nav className="sidebar-nav" aria-label="Workspace navigation">
         {navSections.map((section) => (
           <div className="sidebar-section" key={section.label}>
             <div className="sidebar-section-label">{section.label}</div>
@@ -107,7 +123,7 @@ export default function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose
                   onClick={onMobileClose}
                 >
                   <span className="sidebar-link-icon">
-                    <Icon size={18} color={isActive ? "#00BFA6" : "currentColor"} />
+                    <Icon size={16} strokeWidth={1.5} color={isActive ? "var(--color-brand-primary)" : "currentColor"} />
                   </span>
                   <span className="sidebar-link-text">{item.name}</span>
                   {item.badge && (

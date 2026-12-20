@@ -12,13 +12,13 @@ async function runVerification() {
   registerAuditLogger();
   registerAutomationListener();
 
-  // Find HafTech organization
+  // Find Demo organization
   const org = await prisma.organization.findFirst({
-    where: { name: "HafTech" },
+    where: { name: "Northstar Demo Workspace" },
   });
 
   if (!org) {
-    console.error("❌ HafTech organization not found. Run database seed first!");
+    console.error("Demo organization not found. Run ALLOW_DEMO_SEED=true npx tsx prisma/seed.ts first.");
     process.exit(1);
   }
 

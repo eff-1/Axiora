@@ -1,24 +1,24 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { auth } from "@/lib/auth";
 import eventBus from "@/lib/events/bus";
+import { getTenantSession, unauthorizedResponse } from "@/lib/tenant";
 
 export async function PATCH(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const tenant = await getTenantSession();
+    if (!tenant) return unauthorizedResponse();
     const { id } = await params;
-    const session = await auth();
-    let orgId = session?.user?.orgId;
+    const orgId = tenant.orgId;
 
-    if (!orgId) {
-      const defaultOrg = await prisma.organization.findFirst();
-      orgId = defaultOrg?.id;
-    }
-
-    if (!orgId) {
-      return NextResponse.json({ success: false, error: "Organization not found" }, { status: 400 });
+    const existing = await prisma.task.findFirst({
+      where: { id, project: { orgId } },
+      select: { id: true },
+    });
+    if (!existing) {
+      return NextResponse.json({ success: false, error: "Task not found" }, { status: 404 });
     }
 
     const body = await req.json();

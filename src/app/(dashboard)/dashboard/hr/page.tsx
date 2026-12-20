@@ -35,16 +35,16 @@ export default function HRPage() {
       const data = await res.json();
       if (data.success && data.employee) {
         queryClient.invalidateQueries({ queryKey: ["employees"] });
-        setLog(`✨ Onboarded ${data.employee.firstName} ${data.employee.lastName} (${data.employee.jobTitle}). Saved to DB.`);
+        setLog(` Onboarded ${data.employee.firstName} ${data.employee.lastName} (${data.employee.jobTitle}). Saved to DB.`);
         setShowAddModal(false);
         setFirstName("");
         setLastName("");
         setEmail("");
       } else {
-        setLog(`❌ ${data.error || "Failed to add employee"}`);
+        setLog(` ${data.error || "Failed to add employee"}`);
       }
     } catch {
-      setLog("❌ Connection error onboarding employee.");
+      setLog(" Connection error onboarding employee.");
     } finally {
       setCreating(false);
     }
@@ -141,7 +141,7 @@ export default function HRPage() {
             </div>
           ) : isError ? (
             <div style={{ padding: "var(--space-6)", textAlign: "center", color: "var(--color-danger-text)" }}>
-              ⚠️ Failed to load employees from database.
+               Failed to load employees from database.
             </div>
           ) : employees.length === 0 ? (
             <div style={{ padding: "var(--space-6)", textAlign: "center", color: "var(--color-text-tertiary)" }}>
@@ -233,7 +233,7 @@ export default function HRPage() {
                 <input
                   type="email"
                   required
-                  placeholder="sjenkins@haftech.com"
+                  placeholder="name@company.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="input-field"

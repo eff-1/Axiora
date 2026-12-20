@@ -1,20 +1,12 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { auth } from "@/lib/auth";
+import { getTenantSession, unauthorizedResponse } from "@/lib/tenant";
 
 export async function GET() {
   try {
-    const session = await auth();
-    let orgId = session?.user?.orgId;
-
-    if (!orgId) {
-      const defaultOrg = await prisma.organization.findFirst();
-      orgId = defaultOrg?.id;
-    }
-
-    if (!orgId) {
-      return NextResponse.json({ success: true, summary: null });
-    }
+    const tenant = await getTenantSession();
+    if (!tenant) return unauthorizedResponse();
+    const orgId = tenant.orgId;
 
     // Aggregate real metrics from Neon PostgreSQL
     const [

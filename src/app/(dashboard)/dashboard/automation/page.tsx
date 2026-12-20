@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState, useEffect } from "react";
 import { ZapIcon, PlusIcon, ClockIcon, TargetIcon, SparklesIcon, XIcon, CheckCircleIcon } from "@/components/ui/icons";
@@ -94,12 +94,12 @@ export default function AutomationPage() {
       const data = await res.json();
       if (data.success && data.workflow) {
         setWorkflows((prev) => [data.workflow, ...prev]);
-        setLastLog(`✨ Created new workflow "${data.workflow.name}" triggered by "${data.workflow.trigger}"`);
+        setLastLog(` Created new workflow "${data.workflow.name}" triggered by "${data.workflow.trigger}"`);
         setShowCreateModal(false);
         setNewWfName("");
       }
     } catch {
-      setLastLog("❌ Failed to create new workflow.");
+      setLastLog(" Failed to create new workflow.");
     } finally {
       setCreating(false);
     }
@@ -120,11 +120,11 @@ export default function AutomationPage() {
 
   async function handleTestRun(wf: WorkflowItem) {
     setLoadingId(wf.id);
-    setLastLog(`🚀 Emitting EventBus trigger event for "${wf.name}"...`);
+    setLastLog(` Emitting EventBus trigger event for "${wf.name}"...`);
 
     const res = await triggerWorkflowTestAction(wf.id, "cm6...");
     if (res.success) {
-      setLastLog(`✅ EVENTBUS EXECUTED: ${res.message}`);
+      setLastLog(` EVENTBUS EXECUTED: ${res.message}`);
       setWorkflows((prev) =>
         prev.map((w) =>
           w.id === wf.id
@@ -133,7 +133,7 @@ export default function AutomationPage() {
         )
       );
     } else {
-      setLastLog(`❌ ERROR: ${res.error}`);
+      setLastLog(` ERROR: ${res.error}`);
     }
     setLoadingId(null);
   }
@@ -311,7 +311,7 @@ export default function AutomationPage() {
       <div className="dash-card" style={{ marginTop: "1.5rem" }}>
         <div className="dash-card-header">
           <div>
-            <h2 className="dash-card-title">⚡ EventBus Real-Time Execution Monitor</h2>
+            <h2 className="dash-card-title"> EventBus Real-Time Execution Monitor</h2>
             <p style={{ fontSize: "var(--text-xs)", color: "var(--color-text-tertiary)", marginTop: "2px" }}>
               Chapter 9.9 — Live stream of domain events dispatched across modules.
             </p>

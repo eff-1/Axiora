@@ -1,30 +1,18 @@
-import { sendEmail } from "../src/lib/email/nodemailer";
 import "dotenv/config";
+import { sendEmail } from "../src/lib/email/nodemailer";
 
-async function sendToFaruq() {
-  console.log("--------------------------------------------------");
-  console.log("📧 Dispatching Live Email to faruqs01@gmail.com via Resend...");
-  console.log("--------------------------------------------------");
-
-  const result = await sendEmail({
-    to: "ariyofaruq1@gmail.com",
-    subject: "Axiora AI Business Operating System — Live Dispatch Verification",
-    text: `Hello Faruq,
-
-This is an automated live email verification sent from your Axiora AI Business Operating System via Resend (https://resend.com).
-
-If you are reading this email in your inbox, your Resend API integration (re_DidmYm5Z...) is 100% LIVE and WORKING!
-
-System Details:
-• Product: Axiora AI OS (HafTech)
-• Dispatch Engine: Resend SMTP / API
-• Environment: Production Active
-
-Best regards,
-Axiora Executive Team`,
+async function sendTestEmail() {
+  const recipient = process.env.TEST_EMAIL_RECIPIENT;
+  if (!recipient) {
+    console.error("Set TEST_EMAIL_RECIPIENT in your environment before running this script.");
+    process.exit(1);
+  }
+  const res = await sendEmail({
+    to: recipient,
+    subject: "Axiora SMTP Test",
+    text: "This is a test email from Axiora.",
   });
-
-  console.log("Dispatch Result:", result);
+  console.log("Email result:", res);
 }
 
-sendToFaruq().catch(console.error);
+sendTestEmail().catch(console.error);

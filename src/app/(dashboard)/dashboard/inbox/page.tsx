@@ -47,28 +47,16 @@ export default function InboxPage() {
     try {
       const res = await fetch("/api/conversations");
       const data = await res.json();
-      if (data.success && data.conversations && data.conversations.length > 0) {
+      if (data.success && Array.isArray(data.conversations) && data.conversations.length > 0) {
         setConversations(data.conversations);
         setSelectedConv(data.conversations[0]);
       } else {
-        // Fallback default sample data if empty
-        const sample: ConversationItem = {
-          id: "conv-1",
-          subject: "Re: Axiora AI License & Integration Proposal",
-          channel: "EMAIL",
-          status: "OPEN",
-          updatedAt: new Date().toISOString(),
-          customer: { name: "Sarah Mitchell", email: "sarah@pinnacle.com", company: "Pinnacle Group" },
-          messages: [
-            { id: "m1", content: "Hi Ariyo, I've reviewed the documents and we are ready to proceed with the execution phase.", isInbound: true, createdAt: "10:14 AM" },
-            { id: "m2", content: "Fantastic Sarah! Our team has initialized the platform environment and configured the AI employees.", isInbound: false, createdAt: "10:16 AM" },
-          ],
-        };
-        setConversations([sample]);
-        setSelectedConv(sample);
+        setConversations([]);
+        setSelectedConv(null);
       }
     } catch {
-      // Fallback
+      setConversations([]);
+      setSelectedConv(null);
     } finally {
       setLoading(false);
     }
@@ -290,7 +278,7 @@ export default function InboxPage() {
                     }}
                   >
                     <div style={{ fontSize: "0.6875rem", color: m.isInbound ? "var(--color-text-tertiary)" : "var(--color-brand-primary)", marginBottom: 4, fontWeight: 600 }}>
-                      {m.isInbound ? selectedConv.customer?.name || "Client" : "HafTech Support AI / Team"}
+                      {m.isInbound ? selectedConv.customer?.name || "Client" : "Workspace Team"}
                     </div>
                     {m.content}
                   </div>

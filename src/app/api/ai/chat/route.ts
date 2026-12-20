@@ -1,30 +1,46 @@
 import { NextResponse } from "next/server";
 import { processChat } from "@/lib/ai/agent";
-import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import { getTenantSession, unauthorizedResponse } from "@/lib/tenant";
+
+const userRateMap = new Map<string, { count: number; resetAt: number }>();
+
+function checkRateLimit(userId: string): boolean {
+  const now = Date.now();
+  const entry = userRateMap.get(userId);
+  if (!entry || now > entry.resetAt) {
+    userRateMap.set(userId, { count: 1, resetAt: now + 60_000 });
+    return true;
+  }
+  if (entry.count >= 20) return false;
+  entry.count += 1;
+  return true;
+}
 
 export async function POST(req: Request) {
   try {
+    const tenant = await getTenantSession();
+    if (!tenant) return unauthorizedResponse();
+
+    if (!checkRateLimit(tenant.userId)) {
+      return NextResponse.json(
+        { error: "Rate limit reached. Please wait a moment before sending another request." },
+        { status: 429 }
+      );
+    }
+
     const { message, operatingMode, history = [], sessionId } = await req.json();
 
-    if (!message) {
+    if (!message || typeof message !== "string" || !message.trim()) {
       return NextResponse.json({ error: "Message is required." }, { status: 400 });
     }
 
-    // Get session for multi-tenancy and personalization
-    const session = await auth().catch(() => null);
-    let orgId = session?.user?.orgId;
-    const userId = session?.user?.id;
-
-    // Dev fallback — find first org if no session
-    if (!orgId) {
-      const org = await prisma.organization.findFirst();
-      orgId = org?.id ?? "";
+    if (message.length > 4000) {
+      return NextResponse.json({ error: "Message exceeds 4,000 character limit." }, { status: 400 });
     }
 
-    if (!orgId) {
-      return NextResponse.json({ error: "Organization not found." }, { status: 400 });
-    }
+    const orgId = tenant.orgId;
+    const userId = tenant.userId;
 
     // Resolve or create AIChatSession if requested
     let currentSessionId = sessionId;
@@ -45,13 +61,14 @@ export async function POST(req: Request) {
       }
     }
 
-    // Execute the unified AI agent
+    // Execute the unified AI agent with role-scoped tools
     const result = await processChat(
       message,
       orgId,
       userId || undefined,
       history,
-      operatingMode || "general"
+      operatingMode || "general",
+      tenant.role
     );
 
     // Persist messages if session exists

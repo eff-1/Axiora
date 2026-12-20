@@ -13,15 +13,15 @@ interface Integration {
   webhookUrl?: string | null;
 }
 
-const PROVIDER_ICONS: Record<string, string> = {
-  WhatsApp: "💬",
-  Stripe: "💳",
-  Paystack: "⚡",
-  "Google Calendar": "📅",
-  Slack: "📢",
-  GitHub: "🐙",
-  Cloudinary: "🖼️",
-  OpenAI: "🤖",
+const PROVIDER_CODES: Record<string, string> = {
+  WhatsApp: "",
+  Stripe: "",
+  Paystack: "",
+  "Google Calendar": "",
+  Slack: "",
+  GitHub: "",
+  Cloudinary: "",
+  OpenAI: "",
 };
 
 export default function IntegrationsPage() {
@@ -175,7 +175,7 @@ export default function IntegrationsPage() {
           ) : (
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: "var(--space-4)" }}>
               {activeIntegrations.map((item) => {
-                const icon = PROVIDER_ICONS[item.provider] || "🔌";
+                const icon = PROVIDER_CODES[item.provider] || "🔌";
                 const isConnected = item.status === "CONNECTED";
 
                 return (
@@ -308,7 +308,7 @@ export default function IntegrationsPage() {
                 </label>
                 <input
                   type="text"
-                  placeholder="https://api.haftech.com/webhooks/..."
+                  placeholder="https://your-domain.com/webhooks/..."
                   value={webhookUrlInput}
                   onChange={(e) => setWebhookUrlInput(e.target.value)}
                   style={{

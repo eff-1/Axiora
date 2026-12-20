@@ -1,27 +1,13 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { auth } from "@/lib/auth";
 import eventBus from "@/lib/events/bus";
-import { getCachedOrgId } from "@/lib/cache";
+import { getTenantSession, unauthorizedResponse } from "@/lib/tenant";
 
 export async function GET() {
   try {
-    let session = null;
-    try {
-      session = await auth();
-    } catch {
-      // Dev mode fallback
-    }
-
-    const orgId = await getCachedOrgId(session?.user?.orgId);
-
-    if (!orgId) {
-      return NextResponse.json({ success: true, projects: [] });
-    }
-
-    if (!orgId) {
-      return NextResponse.json({ success: true, projects: [] });
-    }
+    const tenant = await getTenantSession();
+    if (!tenant) return unauthorizedResponse();
+    const orgId = tenant.orgId;
 
     const projects = await prisma.project.findMany({
       where: { orgId },
@@ -40,17 +26,9 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
-    const session = await auth();
-    let orgId = session?.user?.orgId;
-
-    if (!orgId) {
-      const defaultOrg = await prisma.organization.findFirst();
-      orgId = defaultOrg?.id;
-    }
-
-    if (!orgId) {
-      return NextResponse.json({ success: false, error: "Organization not found" }, { status: 400 });
-    }
+    const tenant = await getTenantSession();
+    if (!tenant) return unauthorizedResponse();
+    const orgId = tenant.orgId;
 
     const body = await req.json();
     const { name, clientName, status, endDate } = body;

@@ -1,12 +1,23 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./marketing.css";
 import { Providers } from "@/components/providers";
 
 export const metadata: Metadata = {
-  title: "Axiora — AI Business Operating System",
-  description: "The world's most intelligent Business Operating System. Unify operations, automate workflows, and empower your team with AI-powered intelligence.",
-  keywords: ["business operating system", "AI", "automation", "CRM", "business intelligence", "HafTech"],
-  authors: [{ name: "HafTech" }],
+  title: "Axiora | The Business Operating System",
+  description:
+    "Run your customers, finances, people, projects and operations from one connected workspace. Practical intelligence with human oversight.",
+  keywords: [
+    "business operating system",
+    "AI business operations",
+    "CRM",
+    "invoicing",
+    "HR management",
+    "project management",
+    "workflow automation",
+    "Axiora",
+  ],
+  authors: [{ name: "Axiora" }],
 };
 
 export default function RootLayout({

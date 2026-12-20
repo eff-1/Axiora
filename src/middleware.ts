@@ -9,14 +9,28 @@ export function middleware(req: NextRequest) {
   const isStaticOrInternal =
     pathname.startsWith("/_next") ||
     pathname.startsWith("/favicon") ||
-    pathname.includes(".");
+    pathname.includes("."); 
 
   if (isApi || isStaticOrInternal) {
     return NextResponse.next();
   }
 
-  const publicRoutes = ["/login", "/register", "/forgot-password"];
-  const isPublicRoute = publicRoutes.some((route) => pathname.startsWith(route));
+  const publicRoutes = [
+    "/product",
+    "/solutions",
+    "/ai",
+    "/pricing",
+    "/about",
+    "/docs",
+    "/contact",
+    "/privacy",
+    "/terms",
+    "/login",
+    "/register",
+    "/forgot-password",
+  ];
+  const isPublicRoute =
+    pathname === "/" || publicRoutes.some((route) => pathname.startsWith(route));
 
   // Check session cookie for authentication
   const hasSessionCookie =

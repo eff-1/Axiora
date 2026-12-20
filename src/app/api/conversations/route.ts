@@ -1,22 +1,14 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { auth } from "@/lib/auth";
 import eventBus from "@/lib/events/bus";
 import { sendEmail } from "@/lib/email/nodemailer";
-
-async function getOrgId(): Promise<string | null> {
-  try {
-    const session = await auth();
-    if (session?.user?.orgId) return session.user.orgId;
-  } catch {}
-  const org = await prisma.organization.findFirst();
-  return org?.id ?? null;
-}
+import { getTenantSession, unauthorizedResponse } from "@/lib/tenant";
 
 export async function GET() {
   try {
-    const orgId = await getOrgId();
-    if (!orgId) return NextResponse.json({ success: true, conversations: [] });
+    const tenant = await getTenantSession();
+    if (!tenant) return unauthorizedResponse();
+    const orgId = tenant.orgId;
 
     const conversations = await prisma.conversation.findMany({
       where: { orgId },
@@ -38,10 +30,9 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
-    const orgId = await getOrgId();
-    if (!orgId) return NextResponse.json({ success: false, error: "Organization not found" }, { status: 400 });
-
-    const session = await auth().catch(() => null);
+    const tenant = await getTenantSession();
+    if (!tenant) return unauthorizedResponse();
+    const orgId = tenant.orgId;
     const body = await req.json();
     const { conversationId, content, customerId, subject, channel } = body;
 
@@ -50,9 +41,9 @@ export async function POST(req: Request) {
     }
 
     if (conversationId) {
-      // Add message to existing conversation
-      const conversation = await prisma.conversation.findUnique({
-        where: { id: conversationId },
+      // Add message to existing conversation (scoped to tenant org)
+      const conversation = await prisma.conversation.findFirst({
+        where: { id: conversationId, orgId },
         include: { customer: true },
       });
 
@@ -65,7 +56,7 @@ export async function POST(req: Request) {
           conversationId,
           content,
           isInbound: false,
-          senderId: session?.user?.id || null,
+          senderId: tenant.userId,
         },
       });
 
@@ -87,7 +78,7 @@ export async function POST(req: Request) {
       await prisma.auditLog.create({
         data: {
           orgId,
-          userId: session?.user?.id || null,
+          userId: tenant.userId,
           action: "INBOX_MESSAGE_SENT",
           resource: "Conversation",
           details: JSON.stringify({ conversationId, channel: conversation.channel, recipient: conversation.customer?.email }),

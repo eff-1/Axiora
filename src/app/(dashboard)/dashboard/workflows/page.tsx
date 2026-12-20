@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState, useEffect } from "react";
 import {
@@ -478,7 +478,7 @@ export default function WorkflowsPage() {
                       onClick={() => handleActivateTemplate(tmpl)}
                       style={{ width: "100%", justifyContent: "center", fontSize: "12px", background: tmpl.color, border: "none", cursor: "pointer" }}
                     >
-                      {saving ? "Activating..." : "Activate Template ⚡"}
+                      {saving ? "Activating..." : "Activate Template "}
                     </button>
                   )}
                 </div>

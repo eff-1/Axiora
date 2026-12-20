@@ -51,23 +51,23 @@ export default function SettingsPage() {
               <div className="auth-form" style={{ maxWidth: 480 }}>
                 <div className="form-group">
                   <label className="form-label">Organization Name</label>
-                  <input className="form-input" type="text" defaultValue="HafTech" />
+                  <input className="form-input" type="text" placeholder="Your organization name" />
                 </div>
                 <div className="form-group">
                   <label className="form-label">Industry Classification</label>
-                  <input className="form-input" type="text" defaultValue="Technology & AI Software" />
+                  <input className="form-input" type="text" placeholder="e.g. Software, Services, Retail" />
                 </div>
                 <div className="form-group">
                   <label className="form-label">Primary Domain</label>
-                  <input className="form-input" type="url" defaultValue="https://haftech.com" />
+                  <input className="form-input" type="url" placeholder="https://your-company.com" />
                 </div>
                 <div className="form-group">
                   <label className="form-label">Timezone</label>
-                  <input className="form-input" type="text" defaultValue="Africa/Lagos (GMT+1)" />
+                  <input className="form-input" type="text" defaultValue="UTC" />
                 </div>
                 <div className="form-group">
                   <label className="form-label">Base Currency</label>
-                  <input className="form-input" type="text" defaultValue="USD ($)" />
+                  <input className="form-input" type="text" defaultValue="USD" />
                 </div>
                 <button className="btn btn-primary" style={{ alignSelf: "flex-start", marginTop: "var(--space-2)" }}>
                   Save Configuration

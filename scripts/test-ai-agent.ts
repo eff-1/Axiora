@@ -8,11 +8,11 @@ async function runAIVerification() {
   console.log("--------------------------------------------------");
 
   const org = await prisma.organization.findFirst({
-    where: { name: "HafTech" },
+    where: { name: "Northstar Demo Workspace" },
   });
 
   if (!org) {
-    console.error("❌ HafTech organization not found. Seed DB first!");
+    console.error("Demo organization not found. Run ALLOW_DEMO_SEED=true npx tsx prisma/seed.ts first.");
     process.exit(1);
   }
 

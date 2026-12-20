@@ -6,6 +6,7 @@ import { buildBusinessContext } from "./context";
 import { buildSystemPrompt } from "./system-prompt";
 import { getOperatingMode, detectOperatingMode, type OperatingMode } from "./operating-modes";
 import eventBus from "@/lib/events/bus";
+import { canAccessFinance, canWriteWorkspace, hasMinRole, type WorkspaceRole } from "@/lib/tenant";
 
 // ============================================================
 // Axiora AI — Unified Agent Engine
@@ -433,12 +434,33 @@ function buildWriteTools() {
 // MAIN AGENT — Unified Conversational Engine
 // ────────────────────────────────────────────────────────
 
+export function filterToolsForRole(
+  readTools: Record<string, any>,
+  writeTools: Record<string, any>,
+  userRole: WorkspaceRole
+): Record<string, any> {
+  const allowed: Record<string, any> = {};
+  for (const [name, def] of Object.entries(readTools)) {
+    if (name === "getRevenueAnalysis" && !canAccessFinance(userRole)) continue;
+    if (name === "getTeamDirectory" && !hasMinRole(userRole, "ADMIN")) continue;
+    allowed[name] = def;
+  }
+  if (canWriteWorkspace(userRole)) {
+    for (const [name, def] of Object.entries(writeTools)) {
+      if (name === "proposeInvoiceUpdate" && !canAccessFinance(userRole)) continue;
+      allowed[name] = def;
+    }
+  }
+  return allowed;
+}
+
 export async function processChat(
   message: string,
   orgId: string,
   userId?: string,
   history: { role: "user" | "assistant"; content: string }[] = [],
-  requestedMode: string = "general"
+  requestedMode: string = "general",
+  userRole: WorkspaceRole = "MEMBER"
 ): Promise<ChatResult> {
   // 1. Auto-detect operating mode from query (or use requested)
   const detectedModeId = detectOperatingMode(message);
@@ -465,10 +487,10 @@ export async function processChat(
   // 4. Build dynamic system prompt
   const systemPrompt = buildSystemPrompt(activeModeId, businessContext, userName);
 
-  // 5. Build tools (Read + Write)
+  // 5. Build tools (Read + Write) filtered by user role
   const readTools = buildReadTools(orgId);
   const writeTools = buildWriteTools();
-  const allTools = { ...readTools, ...writeTools };
+  const allTools = filterToolsForRole(readTools, writeTools, userRole);
 
   // 6. Format conversation history (last 15 messages for context window)
   const conversationMessages = [

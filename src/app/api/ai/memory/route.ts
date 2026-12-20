@@ -1,26 +1,12 @@
 import { NextResponse } from "next/server";
-import prisma from "@/lib/prisma";
-import { auth } from "@/lib/auth";
 import { getAIMemories, saveAIMemory, deleteAIMemory, type MemoryScope } from "@/lib/ai/memory";
+import { getTenantSession, unauthorizedResponse } from "@/lib/tenant";
 
 export async function GET(req: Request) {
   try {
-    let session = null;
-    try {
-      session = await auth();
-    } catch {
-      // Dev mode fallback
-    }
-    let orgId = session?.user?.orgId;
-
-    if (!orgId) {
-      const defaultOrg = await prisma.organization.findFirst();
-      orgId = defaultOrg?.id;
-    }
-
-    if (!orgId) {
-      return NextResponse.json({ success: true, memories: [] });
-    }
+    const tenant = await getTenantSession();
+    if (!tenant) return unauthorizedResponse();
+    const orgId = tenant.orgId;
 
     const { searchParams } = new URL(req.url);
     const scopeParam = searchParams.get("scope") as MemoryScope | null;
@@ -44,25 +30,9 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    let session = null;
-    try {
-      session = await auth();
-    } catch {
-      // Dev mode fallback
-    }
-    let orgId = session?.user?.orgId;
-
-    if (!orgId) {
-      const defaultOrg = await prisma.organization.findFirst();
-      orgId = defaultOrg?.id;
-    }
-
-    if (!orgId) {
-      return NextResponse.json(
-        { success: false, error: "Organization not found" },
-        { status: 400 }
-      );
-    }
+    const tenant = await getTenantSession();
+    if (!tenant) return unauthorizedResponse();
+    const orgId = tenant.orgId;
 
     const body = await req.json();
     const { key, value, scope = "TENANT", category } = body;
@@ -94,25 +64,9 @@ export async function POST(req: Request) {
 
 export async function DELETE(req: Request) {
   try {
-    let session = null;
-    try {
-      session = await auth();
-    } catch {
-      // Dev mode fallback
-    }
-    let orgId = session?.user?.orgId;
-
-    if (!orgId) {
-      const defaultOrg = await prisma.organization.findFirst();
-      orgId = defaultOrg?.id;
-    }
-
-    if (!orgId) {
-      return NextResponse.json(
-        { success: false, error: "Organization not found" },
-        { status: 400 }
-      );
-    }
+    const tenant = await getTenantSession();
+    if (!tenant) return unauthorizedResponse();
+    const orgId = tenant.orgId;
 
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");

@@ -41,110 +41,107 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="auth-page">
-      <div className="auth-container">
-        <div className="auth-card">
-          <div className="auth-logo">
-            <div className="auth-logo-icon">
-              <AxioraLogoIcon size={24} color="#020617" />
-            </div>
-            <span className="auth-logo-text">Axiora</span>
-          </div>
+    <div className="ax-editorial ax-auth-page">
+      <header className="ax-auth-header">
+        <Link href="/" className="ax-wordmark">
+          <AxioraLogoIcon size={22} color="#2F4A3A" strokeWidth={1.8} />
+          <span className="ax-wordmark-text">Axiora</span>
+        </Link>
+        <Link href="/register" className="ax-btn ax-btn-outline" style={{ minHeight: 38, padding: "0 14px" }}>
+          Get started
+        </Link>
+      </header>
 
-          <h1 className="auth-heading">Sign in to Axiora</h1>
-          <p className="auth-subheading">
-            Enter your credentials to access your Business Operating System
+      <main className="ax-auth-body">
+        <div className="ax-auth-box">
+          <h1 className="ax-title-md" style={{ fontSize: "1.75rem" }}>
+            Sign in to Axiora
+          </h1>
+          <p className="ax-prose-sm" style={{ marginTop: 6, marginBottom: 24 }}>
+            Enter your work credentials to access your organization workspace.
           </p>
 
           {error && (
             <div
+              role="alert"
               style={{
-                padding: "var(--space-3)",
-                borderRadius: "var(--radius-md)",
-                background: "rgba(239, 68, 68, 0.15)",
-                border: "1px solid rgba(239, 68, 68, 0.3)",
-                color: "#f87171",
-                fontSize: "var(--text-xs)",
-                marginBottom: "var(--space-4)",
-                textAlign: "center",
+                padding: "10px 12px",
+                borderRadius: 6,
+                background: "#F7EAE5",
+                border: "1px solid #DFB9AC",
+                color: "#A53E1E",
+                fontSize: "0.8125rem",
+                marginBottom: 18,
               }}
             >
               {error}
             </div>
           )}
 
-          <form className="auth-form" onSubmit={handleSubmit}>
-            <div className="form-group">
-              <label className="form-label" htmlFor="login-email">
-                Work Email
+          <form onSubmit={handleSubmit}>
+            <div className="ax-field">
+              <label className="ax-field-label" htmlFor="login-email">
+                Work email
               </label>
               <input
-                className="form-input"
+                className="ax-field-input"
                 id="login-email"
                 name="email"
                 type="email"
-                placeholder="ariyo@haftech.com"
-                defaultValue="ariyo@haftech.com"
+                placeholder="name@company.com"
                 required
                 autoComplete="email"
               />
             </div>
 
-            <div className="form-group">
-              <label className="form-label" htmlFor="login-password">
-                Password
-              </label>
+            <div className="ax-field">
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <label className="ax-field-label" htmlFor="login-password">
+                  Password
+                </label>
+                <Link
+                  href="/forgot-password"
+                  style={{ fontSize: "0.78rem", color: "#2F4A3A", fontWeight: 500 }}
+                >
+                  Forgot password?
+                </Link>
+              </div>
               <input
-                className="form-input"
+                className="ax-field-input"
                 id="login-password"
                 name="password"
                 type="password"
-                placeholder="••••••••"
-                defaultValue="password123"
+                placeholder="Enter your password"
                 required
                 autoComplete="current-password"
               />
             </div>
 
-            <div className="form-row">
-              <label className="form-checkbox">
-                <input type="checkbox" id="remember-me" defaultChecked />
-                Remember session
+            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 22 }}>
+              <input type="checkbox" id="remember-me" defaultChecked style={{ accentColor: "#2F4A3A" }} />
+              <label htmlFor="remember-me" style={{ fontSize: "0.8125rem", color: "#5B574D", cursor: "pointer" }}>
+                Keep me signed in on this device
               </label>
-              <Link href="/forgot-password" className="form-link">
-                Forgot password?
-              </Link>
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="btn btn-primary btn-lg btn-full"
-              style={{ opacity: loading ? 0.7 : 1 }}
+              className="ax-btn ax-btn-moss"
+              style={{ width: "100%", opacity: loading ? 0.7 : 1 }}
             >
-              {loading ? "Signing in..." : "Sign In"}
+              {loading ? "Signing in..." : "Sign in"}
             </button>
-
-            <div className="auth-divider">or authenticate with</div>
-
-            <div className="auth-social-row">
-              <button type="button" className="auth-social-btn">
-                <span>Google Workspace</span>
-              </button>
-              <button type="button" className="auth-social-btn">
-                <span>Microsoft Entra</span>
-              </button>
-            </div>
           </form>
-        </div>
 
-        <p className="auth-footer">
-          Don&apos;t have an organization workspace?{" "}
-          <Link href="/register" className="form-link">
-            Create workspace
-          </Link>
-        </p>
-      </div>
+          <p style={{ textAlign: "center", fontSize: "0.8125rem", color: "#5B574D", marginTop: 22 }}>
+            Need a workspace?{" "}
+            <Link href="/register" style={{ color: "#2F4A3A", fontWeight: 500 }}>
+              Create organization
+            </Link>
+          </p>
+        </div>
+      </main>
     </div>
   );
 }

@@ -22,7 +22,7 @@ export default function InventoryPage() {
   const [stock, setStock] = useState("");
   const [reorderLevel, setReorderLevel] = useState("10");
   const [unitPrice, setUnitPrice] = useState("");
-  const [supplier, setSupplier] = useState("HafTech Logistics Ltd");
+  const [supplier, setSupplier] = useState("Primary Supplier");
 
   async function handleCreateItem(e: React.FormEvent) {
     e.preventDefault();
@@ -42,8 +42,8 @@ export default function InventoryPage() {
         onSuccess: (data) => {
           const isLow = Number(stock) <= Number(reorderLevel);
           setLog(
-            `✨ Added ${data.item.name} (${data.item.sku}). ${
-              isLow ? "⚠️ Stock at reorder level — event `inventory.low_stock` emitted!" : "Stock healthy."
+            ` Added ${data.item.name} (${data.item.sku}). ${
+              isLow ? " Stock at reorder level — event `inventory.low_stock` emitted!" : "Stock healthy."
             }`
           );
           setShowAddModal(false);
@@ -53,7 +53,7 @@ export default function InventoryPage() {
           setUnitPrice("");
         },
         onError: (err: any) => {
-          setLog(`❌ ${err.message || "Failed to add inventory item"}`);
+          setLog(` ${err.message || "Failed to add inventory item"}`);
         },
       }
     );
@@ -168,7 +168,7 @@ export default function InventoryPage() {
             </div>
           ) : isError ? (
             <div style={{ padding: "var(--space-6)", textAlign: "center", color: "var(--color-danger-text)" }}>
-              ⚠️ Failed to load inventory from PostgreSQL database.
+               Failed to load inventory from PostgreSQL database.
             </div>
           ) : items.length === 0 ? (
             <div style={{ padding: "var(--space-6)", textAlign: "center", color: "var(--color-text-tertiary)" }}>
@@ -221,7 +221,7 @@ export default function InventoryPage() {
                               color: isLow ? "var(--color-danger-text)" : "var(--color-success-text)",
                             }}
                           >
-                            {isLow ? "⚠️ Low Stock" : "● In Stock"}
+                            {isLow ? " Low Stock" : "● In Stock"}
                           </span>
                         </td>
                       </tr>
@@ -328,9 +328,9 @@ export default function InventoryPage() {
                 <label style={{ display: "block", marginBottom: 4 }}>Supplier</label>
                 <AxioraSelect
                   options={[
-                    { value: "HafTech Logistics Ltd", label: "HafTech Logistics Ltd" },
-                    { value: "NVIDIA Silicon Corp", label: "NVIDIA Silicon Corp" },
-                    { value: "Axiora Software Dist", label: "Axiora Software Dist" },
+                    { value: "Primary Supplier", label: "Primary Supplier" },
+                    { value: "Direct Manufacturer", label: "Direct Manufacturer" },
+                    { value: "Regional Distributor", label: "Regional Distributor" },
                   ]}
                   value={supplier}
                   onChange={(val) => setSupplier(val)}

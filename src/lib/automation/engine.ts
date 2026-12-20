@@ -53,7 +53,12 @@ export async function executeWorkflowRule(
     // Execute requested action type
     switch (workflow.actionType) {
       case "SEND_EMAIL": {
-        const recipient = config.to || payload.email || payload.customerEmail || "ariyofaruq1@gmail.com";
+        const recipient = config.to || payload.email || payload.customerEmail;
+        if (!recipient) {
+          executionDetails = "Skipped email dispatch: no recipient address configured on workflow or event payload.";
+          success = false;
+          break;
+        }
         const subject = config.subject || `[Automation Alert] ${workflow.name} Triggered`;
         const body = config.body || `Hello,\n\nThis is an automated notice from Axiora OS for event "${triggerEvent}".\n\nDetails: ${JSON.stringify(payload, null, 2)}\n\nBest regards,\nAxiora Automation Engine`;
 

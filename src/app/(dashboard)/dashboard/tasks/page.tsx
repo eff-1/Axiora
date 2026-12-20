@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState, useEffect } from "react";
 import { FolderKanbanIcon, PlusIcon, XIcon, CheckCircleIcon, ClockIcon, ArrowRightIcon, ZapIcon } from "@/components/ui/icons";
@@ -245,7 +245,7 @@ export default function TasksPage() {
                     className="btn btn-primary"
                     style={{ fontSize: "0.625rem", padding: "2px 8px" }}
                   >
-                    Done ✓
+                    Done 
                   </button>
                 </div>
               </div>

@@ -1,32 +1,23 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { auth } from "@/lib/auth";
 import { eventBus } from "@/lib/events/bus";
 import { createUnifiedCheckoutSession, PaymentProvider } from "@/lib/payments/gateway";
 import { sendEmail } from "@/lib/email/nodemailer";
-
-async function getOrgId(): Promise<string | null> {
-  try {
-    const session = await auth();
-    if (session?.user?.orgId) return session.user.orgId;
-  } catch {}
-  const org = await prisma.organization.findFirst();
-  return org?.id ?? null;
-}
+import { getTenantSession, unauthorizedResponse, canAccessFinance, forbiddenResponse } from "@/lib/tenant";
 
 export async function POST(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { id } = await params;
-    const orgId = await getOrgId();
-
-    if (!orgId) {
-      return NextResponse.json({ success: false, error: "Organization not found" }, { status: 400 });
+    const tenant = await getTenantSession();
+    if (!tenant) return unauthorizedResponse();
+    if (!canAccessFinance(tenant.role)) {
+      return forbiddenResponse("Payment processing requires Admin or Owner role.");
     }
-
-    const session = await auth().catch(() => null);
+    const { id } = await params;
+    const orgId = tenant.orgId;
+    const session = { user: { id: tenant.userId } };
     const body = await req.json().catch(() => ({}));
     const { checkout, provider = "STRIPE" } = body;
 

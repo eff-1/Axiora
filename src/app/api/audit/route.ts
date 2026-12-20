@@ -1,25 +1,15 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { auth } from "@/lib/auth";
+import { getTenantSession, unauthorizedResponse, hasMinRole, forbiddenResponse } from "@/lib/tenant";
 
 export async function GET(req: Request) {
   try {
-    let session = null;
-    try {
-      session = await auth();
-    } catch {
-      // Dev mode fallback
+    const tenant = await getTenantSession();
+    if (!tenant) return unauthorizedResponse();
+    if (!hasMinRole(tenant.role, "ADMIN")) {
+      return forbiddenResponse("Audit log access requires Admin or Owner role.");
     }
-    let orgId = session?.user?.orgId;
-
-    if (!orgId) {
-      const defaultOrg = await prisma.organization.findFirst();
-      orgId = defaultOrg?.id;
-    }
-
-    if (!orgId) {
-      return NextResponse.json({ success: true, logs: [] });
-    }
+    const orgId = tenant.orgId;
 
     const { searchParams } = new URL(req.url);
     const limitParam = searchParams.get("limit");

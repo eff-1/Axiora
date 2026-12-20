@@ -6,10 +6,11 @@ export interface IconProps extends React.SVGProps<SVGSVGElement> {
   strokeWidth?: number | string;
 }
 
-export const AxioraLogoIcon: React.FC<IconProps> = ({ size = 20, color = "currentColor", strokeWidth = 2, ...props }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" {...props}>
-    <path d="M12 3L3 20H8.5L12 12.5L15.5 20H21L12 3Z" fill={color} />
-    <circle cx="12" cy="8.5" r="1.5" fill="#020617" />
+export const AxioraLogoIcon: React.FC<IconProps> = ({ size = 20, color = "#2F4A3A", strokeWidth = 2, ...props }) => (
+  <svg width={size} height={size} viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" {...props}>
+    <path d="M12 52L32 10L46 39" stroke={color} strokeWidth={Number(strokeWidth) * 2.2} strokeLinecap="square" strokeLinejoin="miter" />
+    <path d="M14 49L44 26" stroke={color} strokeWidth={Number(strokeWidth) * 2.2} strokeLinecap="square" />
+    <path d="M36 42L48 52" stroke={color} strokeWidth={Number(strokeWidth) * 2.2} strokeLinecap="square" />
   </svg>
 );
 
@@ -23,10 +24,10 @@ export const DashboardIcon: React.FC<IconProps> = ({ size = 18, color = "current
 );
 
 export const SparklesIcon: React.FC<IconProps> = ({ size = 18, color = "currentColor", strokeWidth = 2, ...props }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" {...props}>
-    <path d="M12 3C12 3 13.5 7.5 18 9C13.5 10.5 12 15 12 15C12 15 10.5 10.5 6 9C10.5 7.5 12 3 12 3Z" />
-    <path d="M5 16C5 16 5.75 18.25 8 19C5.75 19.75 5 22 5 22C5 22 4.25 19.75 2 19C4.25 18.25 5 16 5 16Z" />
-    <path d="M19 15C19 15 19.5 16.5 21 17C19.5 17.5 19 19 19 19C19 19 18.5 17.5 17 17C18.5 16.5 19 15 19 15Z" />
+  <svg width={size} height={size} viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" {...props}>
+    <path d="M12 52L32 10L46 39" stroke={color} strokeWidth={Number(strokeWidth) * 2.2} strokeLinecap="square" strokeLinejoin="miter" />
+    <path d="M14 49L44 26" stroke={color} strokeWidth={Number(strokeWidth) * 2.2} strokeLinecap="square" />
+    <path d="M36 42L48 52" stroke={color} strokeWidth={Number(strokeWidth) * 2.2} strokeLinecap="square" />
   </svg>
 );
 

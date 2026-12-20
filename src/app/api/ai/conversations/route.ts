@@ -1,26 +1,23 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import { getTenantSession, unauthorizedResponse } from "@/lib/tenant";
 
 /**
  * Chat Session History API
  * GET /api/ai/conversations — List sessions or fetch a session's messages
  * POST /api/ai/conversations — Create a new session
+ * PATCH /api/ai/conversations — Rename a session
  * DELETE /api/ai/conversations?sessionId=... — Delete a session
  */
 
 export async function GET(req: Request) {
   try {
+    const tenant = await getTenantSession();
+    if (!tenant) return unauthorizedResponse();
+    const orgId = tenant.orgId;
+
     const { searchParams } = new URL(req.url);
     const sessionId = searchParams.get("sessionId");
-
-    const session = await auth().catch(() => null);
-    const org = await prisma.organization.findFirst();
-    const orgId = session?.user?.orgId || org?.id || "";
-
-    if (!orgId) {
-      return NextResponse.json({ success: false, error: "Organization not found." }, { status: 400 });
-    }
 
     if (sessionId) {
       // Fetch messages for a specific session
@@ -91,16 +88,12 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
+    const tenant = await getTenantSession();
+    if (!tenant) return unauthorizedResponse();
+    const orgId = tenant.orgId;
+    const userId = tenant.userId;
+
     const { title, mode } = await req.json();
-
-    const session = await auth().catch(() => null);
-    const org = await prisma.organization.findFirst();
-    const orgId = session?.user?.orgId || org?.id || "";
-    const userId = session?.user?.id;
-
-    if (!orgId) {
-      return NextResponse.json({ success: false, error: "Organization not found." }, { status: 400 });
-    }
 
     const newSession = await prisma.aIChatSession.create({
       data: {
@@ -126,21 +119,36 @@ export async function POST(req: Request) {
   }
 }
 
+export async function PATCH(req: Request) {
+  try {
+    const tenant = await getTenantSession();
+    if (!tenant) return unauthorizedResponse();
+    const { sessionId, title } = await req.json();
+    if (!sessionId || !title?.trim()) {
+      return NextResponse.json({ success: false, error: "sessionId and title are required." }, { status: 400 });
+    }
+    await prisma.aIChatSession.updateMany({
+      where: { id: sessionId, orgId: tenant.orgId },
+      data: { title: title.trim() },
+    });
+    return NextResponse.json({ success: true });
+  } catch (error: any) {
+    console.error("[AIChatHistoryAPI] Error renaming session:", error?.message);
+    return NextResponse.json({ success: false, error: "Failed to rename chat session." }, { status: 500 });
+  }
+}
+
 export async function DELETE(req: Request) {
   try {
+    const tenant = await getTenantSession();
+    if (!tenant) return unauthorizedResponse();
+    const orgId = tenant.orgId;
+
     const { searchParams } = new URL(req.url);
     const sessionId = searchParams.get("sessionId");
 
     if (!sessionId) {
       return NextResponse.json({ success: false, error: "sessionId required." }, { status: 400 });
-    }
-
-    const session = await auth().catch(() => null);
-    const org = await prisma.organization.findFirst();
-    const orgId = session?.user?.orgId || org?.id || "";
-
-    if (!orgId) {
-      return NextResponse.json({ success: false, error: "Organization not found." }, { status: 400 });
     }
 
     await prisma.aIChatSession.deleteMany({

@@ -1,21 +1,16 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { auth } from "@/lib/auth";
 import { eventBus } from "@/lib/events/bus";
+import { getTenantSession, unauthorizedResponse, canAccessFinance, forbiddenResponse } from "@/lib/tenant";
 
 export async function GET() {
   try {
-    const session = await auth();
-    let orgId = session?.user?.orgId;
-
-    if (!orgId) {
-      const defaultOrg = await prisma.organization.findFirst();
-      orgId = defaultOrg?.id;
+    const tenant = await getTenantSession();
+    if (!tenant) return unauthorizedResponse();
+    if (!canAccessFinance(tenant.role)) {
+      return forbiddenResponse("Finance access requires Admin or Owner role.");
     }
-
-    if (!orgId) {
-      return NextResponse.json({ success: true, invoices: [] });
-    }
+    const orgId = tenant.orgId;
 
     const rawInvoices = await prisma.invoice.findMany({
       where: { orgId },
@@ -40,17 +35,12 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
-    const session = await auth();
-    let orgId = session?.user?.orgId;
-
-    if (!orgId) {
-      const defaultOrg = await prisma.organization.findFirst();
-      orgId = defaultOrg?.id;
+    const tenant = await getTenantSession();
+    if (!tenant) return unauthorizedResponse();
+    if (!canAccessFinance(tenant.role)) {
+      return forbiddenResponse("Creating invoices requires Admin or Owner role.");
     }
-
-    if (!orgId) {
-      return NextResponse.json({ success: false, error: "Organization not found" }, { status: 400 });
-    }
+    const orgId = tenant.orgId;
 
     const body = await req.json();
     const { customerId, amount, dueDate, notes } = body;

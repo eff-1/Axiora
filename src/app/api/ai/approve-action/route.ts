@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { executeApprovedAction, type PendingAction } from "@/lib/ai/agent";
-import { auth } from "@/lib/auth";
-import prisma from "@/lib/prisma";
+import { getTenantSession, unauthorizedResponse, hasMinRole, forbiddenResponse } from "@/lib/tenant";
 
 /**
  * Universal action approval endpoint.
@@ -9,6 +8,12 @@ import prisma from "@/lib/prisma";
  */
 export async function POST(req: Request) {
   try {
+    const tenant = await getTenantSession();
+    if (!tenant) return unauthorizedResponse();
+    if (!hasMinRole(tenant.role, "MEMBER")) {
+      return forbiddenResponse("Viewers cannot approve or execute AI actions.");
+    }
+
     const body = await req.json();
 
     // Support both new format (action object) and legacy format (to/subject/text)
@@ -37,15 +42,8 @@ export async function POST(req: Request) {
       );
     }
 
-    // Get session for audit trail
-    const session = await auth().catch(() => null);
-    const org = await prisma.organization.findFirst();
-    const orgId = session?.user?.orgId || org?.id || "";
-    const userId = session?.user?.id;
-
-    if (!orgId) {
-      return NextResponse.json({ success: false, error: "Organization not found." }, { status: 400 });
-    }
+    const orgId = tenant.orgId;
+    const userId = tenant.userId;
 
     // Execute the approved action
     const result = await executeApprovedAction(orgId, action, userId || undefined);
