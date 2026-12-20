@@ -1,0 +1,17 @@
+{
+	"folders": [
+		{
+			"name": "Halcyon",
+			"path": "../../../../Halcyon"
+		},
+		{
+			"name": "substrate",
+			"path": "../../../../substrate"
+		},
+		{
+			"name": "axiora",
+			"path": "../../.."
+		}
+	],
+	"settings": {}
+}

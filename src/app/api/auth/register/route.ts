@@ -7,7 +7,12 @@ export async function POST(req: Request) {
   try {
     const { firstName, lastName, company, email, password } = await req.json();
 
-    if (!firstName || !lastName || !email || !password) {
+    const rawEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
+    const cleanFirst = typeof firstName === "string" ? firstName.trim() : "";
+    const cleanLast = typeof lastName === "string" ? lastName.trim() : "";
+    const cleanCompany = typeof company === "string" ? company.trim() : "";
+
+    if (!cleanFirst || !cleanLast || !rawEmail || !password) {
       return NextResponse.json({ error: "All fields are required." }, { status: 400 });
     }
 
@@ -16,7 +21,7 @@ export async function POST(req: Request) {
     }
 
     const existingUser = await prisma.user.findUnique({
-      where: { email },
+      where: { email: rawEmail },
     });
 
     if (existingUser) {
@@ -27,14 +32,16 @@ export async function POST(req: Request) {
 
     const org = await prisma.organization.create({
       data: {
-        name: company || `${firstName}'s Workspace`,
-        industry: "Technology",
+        name: cleanCompany || `${cleanFirst}'s Workspace`,
+        industry: null,
+        currency: "USD",
+        timezone: "UTC",
         users: {
           create: {
-            email,
+            email: rawEmail,
             passwordHash,
-            firstName,
-            lastName,
+            firstName: cleanFirst,
+            lastName: cleanLast,
             role: "OWNER",
           },
         },
@@ -49,7 +56,7 @@ export async function POST(req: Request) {
       orgId: org.id,
       userId: newUser.id,
       email: newUser.email,
-      fullName: `${firstName} ${lastName}`,
+      fullName: `${cleanFirst} ${cleanLast}`,
     });
 
     return NextResponse.json({ success: true, orgId: org.id, userId: newUser.id });

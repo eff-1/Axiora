@@ -51,8 +51,10 @@ export async function registerAction(
   const email = formData.get("email") as string;
   const password = formData.get("password") as string;
 
+  const rawEmail = email ? email.trim().toLowerCase() : "";
+
   // Validation
-  if (!firstName || !lastName || !email || !password) {
+  if (!firstName || !lastName || !rawEmail || !password) {
     return { error: "All fields are required." };
   }
 
@@ -62,7 +64,7 @@ export async function registerAction(
 
   // Check if user already exists
   const existingUser = await prisma.user.findUnique({
-    where: { email },
+    where: { email: rawEmail },
   });
 
   if (existingUser) {
@@ -74,14 +76,16 @@ export async function registerAction(
 
   await prisma.organization.create({
     data: {
-      name: company || `${firstName}'s Workspace`,
-      industry: "Technology",
+      name: company?.trim() || `${firstName.trim()}'s Workspace`,
+      industry: null,
+      currency: "USD",
+      timezone: "UTC",
       users: {
         create: {
-          email,
+          email: rawEmail,
           passwordHash,
-          firstName,
-          lastName,
+          firstName: firstName.trim(),
+          lastName: lastName.trim(),
           role: "OWNER",
         },
       },
@@ -91,7 +95,7 @@ export async function registerAction(
   // Auto sign-in after registration
   try {
     await signIn("credentials", {
-      email,
+      email: rawEmail,
       password,
       redirect: false,
     });
@@ -102,5 +106,5 @@ export async function registerAction(
     throw error;
   }
 
-  redirect("/dashboard");
+  redirect("/onboarding");
 }

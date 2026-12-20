@@ -27,7 +27,13 @@ export default function RegisterPage() {
       const registerRes = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ firstName, lastName, company, email, password }),
+        body: JSON.stringify({
+          firstName: firstName.trim(),
+          lastName: lastName.trim(),
+          company: company.trim(),
+          email: email.trim().toLowerCase(),
+          password,
+        }),
       });
 
       const data = await registerRes.json();
@@ -39,7 +45,7 @@ export default function RegisterPage() {
       }
 
       const res = await signIn("credentials", {
-        email,
+        email: email.trim().toLowerCase(),
         password,
         redirect: false,
       });
@@ -48,7 +54,7 @@ export default function RegisterPage() {
         setError("Account created. Please sign in manually.");
         setLoading(false);
       } else {
-        router.push("/dashboard");
+        router.push("/onboarding");
         router.refresh();
       }
     } catch {
@@ -96,7 +102,7 @@ export default function RegisterPage() {
           )}
 
           <form onSubmit={handleSubmit}>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 12 }}>
               <div className="ax-field">
                 <label className="ax-field-label" htmlFor="register-first-name">
                   First name

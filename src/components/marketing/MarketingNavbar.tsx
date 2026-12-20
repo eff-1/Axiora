@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useSession } from "next-auth/react";
+import { useSession, signOut } from "next-auth/react";
 import { AxioraLogoIcon, MenuIcon, XIcon } from "@/components/ui/icons";
 
 const productLinks = [
@@ -96,9 +96,18 @@ export function MarketingNavbar() {
 
           <div className="ax-header-right">
             {session?.user ? (
-              <Link href="/dashboard" className="ax-btn ax-btn-moss">
-                Open workspace
-              </Link>
+              <>
+                <button
+                  type="button"
+                  onClick={() => signOut({ callbackUrl: "/register" })}
+                  className="ax-nav-item"
+                >
+                  Sign out
+                </button>
+                <Link href="/dashboard" className="ax-btn ax-btn-moss">
+                  Open workspace
+                </Link>
+              </>
             ) : (
               <>
                 <Link href="/login" className="ax-nav-item">
@@ -133,7 +142,16 @@ export function MarketingNavbar() {
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 10, paddingTop: 14, borderTop: "1px solid var(--border)" }}>
           {session?.user ? (
-            <Link href="/dashboard" className="ax-btn ax-btn-moss">Open workspace</Link>
+            <>
+              <button
+                type="button"
+                onClick={() => signOut({ callbackUrl: "/register" })}
+                className="ax-btn ax-btn-outline"
+              >
+                Sign out
+              </button>
+              <Link href="/dashboard" className="ax-btn ax-btn-moss">Open workspace</Link>
+            </>
           ) : (
             <>
               <Link href="/login" className="ax-btn ax-btn-outline">Sign in</Link>
